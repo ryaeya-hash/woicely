@@ -14,6 +14,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from apps.api import models  # noqa: E402, F401
 from apps.api.auth import router as auth_router  # noqa: E402
+from apps.api.registry import DEFAULT_AGENTS_DIR, router as agents_router, scan_agents  # noqa: E402
 from core.config import get_settings  # noqa: E402
 from core.database import init_db  # noqa: E402
 
@@ -26,13 +27,15 @@ class HealthResponse(BaseModel):
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    """Initialize database tables on application startup."""
+async def lifespan(application: FastAPI):
+    """Initialize database tables and scan agent manifests on startup."""
     init_db()
+    agents_dir: Path = getattr(application.state, "agents_dir", DEFAULT_AGENTS_DIR)
+    application.state.agents = scan_agents(agents_dir)
     yield
 
 
-def create_app() -> FastAPI:
+def create_app(agents_dir: Path | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
 
@@ -41,6 +44,8 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+    application.state.agents_dir = agents_dir or DEFAULT_AGENTS_DIR
+    application.state.agents = scan_agents(application.state.agents_dir)
 
     application.add_middleware(
         CORSMiddleware,
@@ -51,6 +56,7 @@ def create_app() -> FastAPI:
     )
 
     application.include_router(auth_router)
+    application.include_router(agents_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     def health_check() -> HealthResponse:

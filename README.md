@@ -43,6 +43,7 @@ Key endpoints:
 - `POST /auth/register` — Create an account (`name`, `email`, `password` min 8 chars)
 - `POST /auth/login` — Sign in with email and password (`access_token`)
 - `GET /me` — Protected endpoint requiring `Authorization: Bearer <token>`
+- `GET /agents` — Protected endpoint listing valid agents scanned from `agents/*/manifest.json` on startup
 
 ### 3. Start the Frontend Web App (`apps/web`)
 
@@ -58,7 +59,7 @@ Open `http://localhost:5173` in your browser. Unauthenticated visitors are redir
 
 ### 4. Run Tests
 
-Run the backend authentication test suite from the repository root:
+Run the backend test suite (auth + agent manifest validation) from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s apps/api/tests -v

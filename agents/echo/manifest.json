@@ -1,0 +1,12 @@
+{
+  "id": "echo",
+  "name": "Echo",
+  "tagline": "Friendly everyday voice companion",
+  "accent": "#64748b",
+  "gradient": ["#64748b", "#94a3b8"],
+  "orb": "radial-gradient(circle at 35% 35%, #cbd5e1, #64748b 70%, #334155)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en"],
+  "tools": [],
+  "mode": "chat"
+}

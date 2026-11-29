@@ -18,6 +18,16 @@ export interface HealthResponse {
   message: string;
 }
 
+export interface AgentSummary {
+  id: string;
+  name: string;
+  tagline: string;
+  accent: string;
+  gradient: [string, string];
+  orb: string;
+  languages: string[];
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const TOKEN_STORAGE_KEY = "woicely_access_token";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -172,4 +182,16 @@ export async function fetchCurrentUser(token: string): Promise<AuthUser> {
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/health", { signal });
+}
+
+export async function fetchAgents(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AgentSummary[]> {
+  return requestJson<AgentSummary[]>("/agents", {
+    signal,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 }
