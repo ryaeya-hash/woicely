@@ -25,13 +25,10 @@ function readInitialColorMode(): ColorMode {
     if (saved === "light" || saved === "dark") {
       return saved;
     }
-    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-      return "dark";
-    }
   } catch {
-    // Fall back to light mode when storage or matchMedia is unavailable.
+    // Fall back to dark mode matching the base design tokens.
   }
-  return "light";
+  return "dark";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -40,6 +37,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", colorMode === "dark");
+    root.classList.toggle("light", colorMode === "light");
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, colorMode);
     } catch {

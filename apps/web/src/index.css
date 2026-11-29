@@ -5,13 +5,13 @@
 @property --accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #18181b;
+  initial-value: #6230e0;
 }
 
 @property --accent-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #52525b;
+  initial-value: #36d69e;
 }
 
 /* Rotatable angle for the 3px brand-gradient border on primary pill CTAs. */
@@ -22,15 +22,7 @@
 }
 
 :root {
-  color-scheme: light;
-
-  /* App (/app) neutral light surface tokens */
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --border: #e4e4e7;
-  --text: #18181b;
-  --text-muted: #71717a;
+  color-scheme: dark;
 
   /* Shared Woicely brand gradient sampled from assets/brand/logo.jpeg */
   --brand-1: #6230e0;
@@ -45,44 +37,48 @@
   --hub-from: var(--brand-1);
   --hub-to: var(--brand-3);
 
-  /* Shared dark tokens for public, login, signup, and 404 pages */
+  /* Shared dark tokens used by landing, login, signup, 404, and dark /app */
   --public-bg: #05050a;
   --public-surface: #0e0e14;
   --public-border: rgba(255, 255, 255, 0.08);
   --public-text: #ffffff;
   --public-muted: #a1a1aa;
 
+  /* App (/app) tokens — dark default matching landing page */
+  --bg: #05050a;
+  --surface: #0e0e14;
+  --surface-2: #161620;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #ffffff;
+  --text-muted: #a1a1aa;
+
   /* Typography */
   --font-display: "Syne", system-ui, -apple-system, sans-serif;
   --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
 
-  /* Neutral default app theme; active agents override --accent, --accent-2, and --orb. */
-  --accent: #18181b;
-  --accent-2: #52525b;
-  --orb: radial-gradient(circle at 35% 35%, #e4e4e7, #71717a 68%, #27272a);
+  /* Default (hub) accent uses the brand gradient; agents override these via JS. */
+  --accent: #6230e0;
+  --accent-2: #36d69e;
+  --orb: radial-gradient(circle at 35% 35%, #9e7bff, #6230e0 55%, #36d69e 100%);
 }
 
-.dark {
-  color-scheme: dark;
-  --bg: #05050a;
-  --surface: #0e0e14;
-  --surface-2: #171720;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #ffffff;
-  --text-muted: #a1a1aa;
-
-  --accent: #f4f4f5;
-  --accent-2: #a1a1aa;
-  --orb: radial-gradient(circle at 35% 35%, #71717a, #3f3f46 68%, #18181b);
+.light {
+  color-scheme: light;
+  --bg: #f6f6fa;
+  --surface: #ffffff;
+  --surface-2: #eeeef5;
+  --border: rgba(5, 5, 10, 0.09);
+  --text: #0a0a12;
+  --text-muted: #5b5b6b;
 }
 
 html,
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--public-bg);
-  color: var(--public-text);
+  background-color: var(--bg);
+  color: var(--text);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   transition:
@@ -215,6 +211,43 @@ body {
   animation:
     word-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
     brand-shimmer 7s ease-in-out infinite;
+}
+
+/* Staggered entrance for /app cards and sidebar items */
+@keyframes item-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-item {
+  opacity: 0;
+  animation: item-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Gentle pulse for the agent screen bottom mic button */
+@keyframes mic-ring-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.mic-pulse-ring {
+  animation: mic-ring-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* Mesh gradient drifting blobs (transform + opacity only) */
@@ -399,22 +432,60 @@ body {
   }
 }
 
-@keyframes orb-thinking-spin {
-  0% {
-    transform: rotate(0deg);
-  }
+@keyframes orb-thinking-morph {
+  0%,
   100% {
-    transform: rotate(360deg);
+    border-radius: 58% 42% 62% 38% / 44% 58% 42% 56%;
+    transform: translate3d(0, 0, 0) scale(1.03, 0.97);
+  }
+  25% {
+    border-radius: 41% 59% 46% 54% / 60% 41% 59% 40%;
+    transform: translate3d(2px, -3px, 0) scale(0.96, 1.06);
+  }
+  50% {
+    border-radius: 64% 36% 42% 58% / 48% 62% 38% 52%;
+    transform: translate3d(-2px, 2px, 0) scale(1.06, 0.94);
+  }
+  75% {
+    border-radius: 45% 55% 64% 36% / 56% 44% 56% 44%;
+    transform: translate3d(1px, 3px, 0) scale(0.98, 1.04);
   }
 }
 
-@keyframes orb-thinking-pulse {
+/* Apple Siri-style organic fluid waves inside the orb while thinking (no rigid spin) */
+@keyframes siri-wave-1 {
   0%,
   100% {
-    transform: scale(0.985);
+    transform: translate3d(-18%, 10%, 0) scale(1.15, 0.85);
+    opacity: 0.72;
   }
   50% {
-    transform: scale(1.045);
+    transform: translate3d(18%, -12%, 0) scale(0.92, 1.22);
+    opacity: 0.95;
+  }
+}
+
+@keyframes siri-wave-2 {
+  0%,
+  100% {
+    transform: translate3d(16%, -10%, 0) scale(0.9, 1.18);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(-18%, 14%, 0) scale(1.2, 0.88);
+    opacity: 0.92;
+  }
+}
+
+@keyframes siri-wave-3 {
+  0%,
+  100% {
+    transform: translate3d(0%, 6%, 0) scale(0.85, 0.95);
+    opacity: 0.48;
+  }
+  50% {
+    transform: translate3d(0%, -6%, 0) scale(1.18, 1.12);
+    opacity: 0.88;
   }
 }
 
@@ -431,14 +502,26 @@ body {
 }
 
 .orb-thinking {
-  animation: orb-thinking-pulse 1.8s ease-in-out infinite;
+  animation: orb-thinking-morph 3.6s ease-in-out infinite;
+  will-change: border-radius, transform;
 }
 
-.orb-thinking-sheen {
-  animation: orb-thinking-spin 2.2s linear infinite;
+.siri-wave-1 {
+  animation: siri-wave-1 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
-/* Flowing top accent bar and inner orb color drift (transform-only) */
+.siri-wave-2 {
+  animation: siri-wave-2 2.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.siri-wave-3 {
+  animation: siri-wave-3 2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Flowing top accent bar and gentle inner orb drift (transform-only) */
 @keyframes flow-x {
   from {
     transform: translate3d(0, 0, 0);
@@ -448,15 +531,13 @@ body {
   }
 }
 
-@keyframes orb-swirl {
-  0% {
-    transform: rotate(0deg) scale(1.22);
+@keyframes orb-drift {
+  0%,
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1.16);
   }
   50% {
-    transform: rotate(180deg) scale(1.3);
-  }
-  100% {
-    transform: rotate(360deg) scale(1.22);
+    transform: translate3d(6%, 5%, 0) scale(1.24);
   }
 }
 
@@ -467,7 +548,62 @@ body {
 }
 
 .orb-color-flow {
-  animation: orb-swirl 11s linear infinite;
+  animation: orb-drift 8s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Flowing curved sound-wave ribbons on the Home Hub (/app) */
+@keyframes wave-ribbon-a {
+  0%,
+  100% {
+    transform: translate3d(-2%, 0px, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(2%, -8px, 0) scaleY(1.16);
+  }
+}
+
+@keyframes wave-ribbon-b {
+  0%,
+  100% {
+    transform: translate3d(2%, 4px, 0) scaleY(1.08);
+  }
+  50% {
+    transform: translate3d(-2.5%, -6px, 0) scaleY(0.86);
+  }
+}
+
+@keyframes wave-ribbon-c {
+  0%,
+  100% {
+    transform: translate3d(-1.5%, -4px, 0) scaleY(0.92);
+  }
+  50% {
+    transform: translate3d(2.5%, 6px, 0) scaleY(1.14);
+  }
+}
+
+.wave-ribbon-1 {
+  transform-origin: center;
+  animation: wave-ribbon-a 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.wave-ribbon-2 {
+  transform-origin: center;
+  animation: wave-ribbon-b 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.wave-ribbon-3 {
+  transform-origin: center;
+  animation: wave-ribbon-c 13s ease-in-out infinite;
+  will-change: transform;
+}
+
+.wave-ribbon-4 {
+  transform-origin: center;
+  animation: wave-ribbon-a 15s ease-in-out -4s infinite;
   will-change: transform;
 }
 
@@ -475,6 +611,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-word,
   .hero-gradient-word,
+  .stagger-item,
+  .mic-pulse-ring,
   .mesh-blob-1,
   .mesh-blob-2,
   .mesh-blob-3,
@@ -490,9 +628,15 @@ body {
   .orb-listening,
   .orb-ring,
   .orb-thinking,
-  .orb-thinking-sheen,
+  .siri-wave-1,
+  .siri-wave-2,
+  .siri-wave-3,
   .flow-gradient-track,
   .orb-color-flow,
+  .wave-ribbon-1,
+  .wave-ribbon-2,
+  .wave-ribbon-3,
+  .wave-ribbon-4,
   .cta-pill:hover:not(:disabled) {
     animation: none !important;
     opacity: 1 !important;

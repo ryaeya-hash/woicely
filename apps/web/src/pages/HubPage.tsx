@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BrandLogo } from "../components/BrandLogo";
+import { HomeWaveBackdrop } from "../components/HomeWaveBackdrop";
 import { Orb, type OrbState } from "../components/Orb";
-import { Sidebar } from "../components/Sidebar";
+import { SettingsView } from "../components/SettingsView";
+import { Sidebar, type ActiveNavTarget } from "../components/Sidebar";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -18,16 +20,13 @@ type ConnectionState =
   | { kind: "connected"; message: string }
   | { kind: "error"; detail: string };
 
-const ORB_STATES: OrbState[] = ["idle", "listening", "thinking"];
-
-function getTimeGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+interface HubPageProps {
+  section?: "hub" | "settings";
 }
 
-export function HubPage() {
+const ORB_STATES: OrbState[] = ["idle", "listening", "thinking"];
+
+export function HubPage({ section = "hub" }: HubPageProps) {
   const { user, logout } = useAuth();
   const { setAgentTheme } = useTheme();
   const navigate = useNavigate();
@@ -95,14 +94,16 @@ export function HubPage() {
     return () => controller.abort();
   }, [logout, navigate]);
 
+  const isSettings = section === "settings";
+
   const selectedAgent = useMemo(() => {
-    if (!agentId) {
+    if (isSettings || !agentId) {
       return null;
     }
     return agents.find((item) => item.id === agentId) ?? null;
-  }, [agentId, agents]);
+  }, [agentId, agents, isSettings]);
 
-  // Apply the selected agent's CSS variables or restore the neutral theme on home.
+  // Apply the selected agent's CSS variables or restore the hub brand gradient.
   useEffect(() => {
     setAgentTheme(selectedAgent);
     setOrbState("idle");
@@ -121,13 +122,28 @@ export function HubPage() {
     navigate(`/app/agents/${id}`);
   }
 
+  function handleSelectSettings() {
+    navigate("/app/settings");
+  }
+
   function handleLogout() {
     setAgentTheme(null);
     logout();
     navigate("/login", { replace: true });
   }
 
-  const firstName = user?.name.split(/\s+/)[0] || "there";
+  const activeTarget: ActiveNavTarget = isSettings
+    ? "settings"
+    : selectedAgent?.id ?? "home";
+
+  const pageTitle = isSettings
+    ? "Settings"
+    : selectedAgent
+      ? selectedAgent.name
+      : "Home";
+
+  const showDevConnectedPill =
+    import.meta.env.DEV && connection.kind === "connected";
 
   return (
     <div className="theme-transition flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -135,19 +151,19 @@ export function HubPage() {
         agents={agents}
         agentsLoading={agentsLoading}
         agentsError={agentsError}
-        selectedAgentId={selectedAgent?.id ?? null}
-        user={user}
+        activeTarget={activeTarget}
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onSelectHome={handleSelectHome}
         onSelectAgent={handleSelectAgent}
+        onSelectSettings={handleSelectSettings}
         onLogout={handleLogout}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar (flowing brand gradient on Home Hub, flowing agent gradient when an agent is active) */}
+        {/* Top Header */}
         <header className="theme-transition sticky top-0 z-20 overflow-hidden border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
-          {/* Crisp flowing top bar */}
+          {/* Flowing top accent line */}
           <div aria-hidden="true" className="h-1.5 w-full overflow-hidden">
             <div
               className="flow-gradient-track theme-transition h-full"
@@ -201,61 +217,25 @@ export function HubPage() {
               </button>
 
               <div className="md:hidden">
-                <BrandLogo size="sm" showTitle />
+                <BrandLogo size="sm" />
               </div>
 
-              {selectedAgent ? (
-                <div className="hidden items-center gap-2.5 md:flex">
-                  <button
-                    type="button"
-                    onClick={handleSelectHome}
-                    className="theme-transition cursor-pointer rounded-xl px-2.5 py-1.5 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                  >
-                    Home
-                  </button>
-                  <span className="text-[var(--text-muted)]">/</span>
-                  <span
-                    className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold"
-                    style={{
-                      color: "var(--accent)",
-                      backgroundColor:
-                        "color-mix(in srgb, var(--accent) 12%, transparent)",
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: "var(--accent)" }}
-                    />
-                    {selectedAgent.name}
-                  </span>
-                </div>
-              ) : (
-                <span className="hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold tracking-wide text-[var(--text)] md:inline-flex">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
-                    }}
-                  />
-                  Hub
-                </span>
-              )}
+              <h1 className="font-display text-lg font-bold tracking-tight text-[var(--text)]">
+                {pageTitle}
+              </h1>
             </div>
 
             <div className="flex items-center gap-2.5">
-              {connection.kind === "connected" && (
+              {connection.kind === "error" && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-400">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  API unreachable
+                </span>
+              )}
+              {showDevConnectedPill && (
                 <span className="theme-transition hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:inline-flex">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   {connection.message}
-                </span>
-              )}
-              {connection.kind === "error" && (
-                <span className="inline-flex items-center gap-2 rounded-full border border-rose-300/60 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
-                  API offline
                 </span>
               )}
               <ThemeToggle compact />
@@ -263,38 +243,41 @@ export function HubPage() {
           </div>
         </header>
 
-        {/* Main workspace */}
-        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-5 py-10 md:px-10 md:py-14">
-          {!selectedAgent ? (
-            /* Neutral Home Screen */
-            <div className="flex flex-1 flex-col justify-center">
-              <section className="mx-auto flex max-w-xl flex-col items-center text-center">
-                <Orb variant="hub" state="idle" size="lg" className="mb-8" />
+        {/* Main Workspace */}
+        <main className="relative flex w-full flex-1 flex-col overflow-hidden">
+          {!isSettings && !selectedAgent && <HomeWaveBackdrop />}
 
-                <h1 className="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
-                  {getTimeGreeting()}, {firstName}
-                </h1>
-                <p className="mt-3 max-w-md text-base text-[var(--text-muted)]">
-                  Choose an assistant below to start speaking or switch into its
-                  workspace.
-                </p>
+          <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 py-10 md:px-10 md:py-12">
+            {isSettings ? (
+              <SettingsView user={user} onLogout={handleLogout} />
+            ) : !selectedAgent ? (
+              /* Home Hub (/app) */
+              <div className="flex flex-1 flex-col justify-center">
+                <section className="mx-auto flex w-full max-w-3xl flex-col items-center py-4 text-center">
+                  <Orb variant="hub" state="idle" size="lg" className="mb-8" />
 
-                {agentId && !agentsLoading && (
-                  <p className="mt-4 rounded-xl border border-amber-300/60 bg-amber-500/10 px-4 py-2 text-sm text-amber-700 dark:text-amber-300">
-                    Agent &ldquo;{agentId}&rdquo; was not found. Showing all
-                    available assistants.
+                  <h2 className="font-display max-w-2xl text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+                    Hi {user?.name ?? "there"}, what would you like to do today?
+                  </h2>
+                  <p className="mt-3.5 max-w-lg text-base text-[var(--text-muted)]">
+                    Choose an assistant, or just tap the mic and start talking.
                   </p>
-                )}
-              </section>
+
+                  {agentId && !agentsLoading && (
+                    <p className="mt-5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-300">
+                      Assistant &ldquo;{agentId}&rdquo; was not found.
+                    </p>
+                  )}
+                </section>
 
               <section className="mt-12">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    Available Assistants
-                  </h2>
+                <div className="mb-5 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+                    Your assistants
+                  </h3>
                   {!agentsLoading && !agentsError && (
                     <span className="text-xs text-[var(--text-muted)]">
-                      {agents.length} ready
+                      {agents.length} available
                     </span>
                   )}
                 </div>
@@ -313,7 +296,7 @@ export function HubPage() {
                 {agentsError && (
                   <div
                     role="alert"
-                    className="rounded-2xl border border-rose-300/60 bg-rose-500/10 p-5 text-sm text-rose-600 dark:text-rose-400"
+                    className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-5 text-sm text-rose-400"
                   >
                     {agentsError}
                   </div>
@@ -321,18 +304,24 @@ export function HubPage() {
 
                 {!agentsLoading && !agentsError && agents.length === 0 && (
                   <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
-                    No agents registered yet.
+                    No assistants available yet.
                   </div>
                 )}
 
                 {!agentsLoading && !agentsError && agents.length > 0 && (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    {agents.map((agent) => (
+                    {agents.map((agent, index) => (
                       <button
                         key={agent.id}
                         type="button"
                         onClick={() => handleSelectAgent(agent.id)}
-                        className="theme-transition group flex min-h-32 cursor-pointer items-start gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-left shadow-sm hover:-translate-y-0.5 hover:shadow-md"
+                        className="stagger-item theme-transition group flex min-h-32 cursor-pointer items-start gap-4 rounded-3xl border p-6 text-left backdrop-blur-md hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        style={{
+                          animationDelay: `${index * 70}ms`,
+                          borderColor: `color-mix(in srgb, ${agent.accent} 32%, var(--border))`,
+                          background: `linear-gradient(145deg, color-mix(in srgb, ${agent.gradient[0]} 13%, var(--surface)), color-mix(in srgb, ${agent.gradient[1]} 7%, var(--surface)))`,
+                          boxShadow: `0 12px 30px -20px ${agent.accent}`,
+                        }}
                       >
                         <Orb
                           size="sm"
@@ -343,9 +332,9 @@ export function HubPage() {
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="truncate text-base font-semibold text-[var(--text)]">
+                            <h4 className="font-display truncate text-base font-bold text-[var(--text)]">
                               {agent.name}
-                            </h3>
+                            </h4>
                             <span
                               aria-hidden="true"
                               className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125"
@@ -363,7 +352,12 @@ export function HubPage() {
                             {agent.languages.map((lang) => (
                               <span
                                 key={lang}
-                                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-medium uppercase text-[var(--text-muted)]"
+                                className="rounded-full border px-2.5 py-0.5 text-xs font-medium uppercase"
+                                style={{
+                                  borderColor: `color-mix(in srgb, ${agent.accent} 28%, var(--border))`,
+                                  color: "var(--text-muted)",
+                                  backgroundColor: `color-mix(in srgb, ${agent.accent} 10%, transparent)`,
+                                }}
                               >
                                 {lang}
                               </span>
@@ -377,116 +371,131 @@ export function HubPage() {
               </section>
             </div>
           ) : (
-            /* Selected Agent Screen (Re-themed via CSS variables --accent & --accent-2) */
+            /* Selected Agent Screen (/app/agents/:id) */
             <div className="flex flex-1 flex-col justify-between gap-8">
-              <div className="flex items-center justify-between md:hidden">
-                <button
-                  type="button"
-                  onClick={handleSelectHome}
-                  className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-2)]"
-                >
-                  ← Home
-                </button>
-              </div>
-
-              {/* Agent Hero + Orb */}
-              <section className="flex flex-col items-center pt-4 text-center">
-                <Orb state={orbState} size="lg" className="mb-7" />
-
-                <h1 className="text-3xl font-semibold tracking-tight text-[var(--text)]">
-                  {selectedAgent.name}
-                </h1>
-                <p className="mt-2 max-w-md text-base text-[var(--text-muted)]">
-                  {selectedAgent.tagline}
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  {selectedAgent.languages.map((lang) => (
-                    <span
-                      key={lang}
-                      className="theme-transition rounded-full px-3 py-1 text-xs font-semibold uppercase"
-                      style={{
-                        color: "var(--accent)",
-                        backgroundColor:
-                          "color-mix(in srgb, var(--accent) 12%, transparent)",
-                      }}
-                    >
-                      {lang}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Orb animation state preview controls */}
+              {/* Mesh-gradient header built from the agent's own manifest colours */}
+              <section className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-10 text-center sm:px-10">
                 <div
-                  role="group"
-                  aria-label="Preview orb animation state"
-                  className="mt-6 inline-flex rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs"
-                >
-                  {ORB_STATES.map((state) => {
-                    const isCurrent = orbState === state;
-                    return (
-                      <button
-                        key={state}
-                        type="button"
-                        onClick={() => setOrbState(state)}
-                        className="theme-transition min-h-9 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-medium capitalize"
-                        style={
-                          isCurrent
-                            ? {
-                                color: "#ffffff",
-                                background:
-                                  "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                              }
-                            : { color: "var(--text-muted)" }
-                        }
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-75"
+                  style={{
+                    background: `
+                      radial-gradient(circle at 20% 25%, color-mix(in srgb, ${selectedAgent.gradient[0]} 38%, transparent) 0%, transparent 55%),
+                      radial-gradient(circle at 80% 30%, color-mix(in srgb, ${selectedAgent.gradient[1]} 34%, transparent) 0%, transparent 55%),
+                      radial-gradient(circle at 50% 90%, color-mix(in srgb, ${selectedAgent.accent} 22%, transparent) 0%, transparent 60%)
+                    `,
+                  }}
+                />
+
+                <div className="relative z-10 flex flex-col items-center">
+                  <Orb state={orbState} size="lg" className="mb-6" />
+
+                  <h2 className="font-display text-3xl font-extrabold tracking-tight text-[var(--text)]">
+                    {selectedAgent.name}
+                  </h2>
+                  <p className="mt-2 max-w-md text-base text-[var(--text-muted)]">
+                    {selectedAgent.tagline}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {selectedAgent.languages.map((lang) => (
+                      <span
+                        key={lang}
+                        className="theme-transition rounded-full px-3 py-1 text-xs font-semibold uppercase"
+                        style={{
+                          color: "var(--accent)",
+                          backgroundColor:
+                            "color-mix(in srgb, var(--accent) 14%, transparent)",
+                        }}
                       >
-                        {state}
-                      </button>
-                    );
-                  })}
+                        {lang}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Visual preview toggle for orb animation states */}
+                  <div
+                    role="group"
+                    aria-label="Preview orb animation state"
+                    className="mt-6 inline-flex rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 p-1 backdrop-blur-md"
+                  >
+                    {ORB_STATES.map((state) => {
+                      const isCurrent = orbState === state;
+                      return (
+                        <button
+                          key={state}
+                          type="button"
+                          onClick={() => setOrbState(state)}
+                          className="theme-transition min-h-9 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-medium capitalize"
+                          style={
+                            isCurrent
+                              ? {
+                                  color: "#ffffff",
+                                  background:
+                                    "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                                }
+                              : { color: "var(--text-muted)" }
+                          }
+                        >
+                          {state}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
 
-              {/* Chat Placeholder Area (Stage E connects real Gemini chat) */}
-              <section className="mx-auto w-full max-w-2xl">
+              {/* Chat Placeholder Area */}
+              <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between gap-6">
                 <div
-                  className="theme-transition rounded-3xl border bg-[var(--surface)] p-6 shadow-sm"
+                  className="theme-transition flex flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-6 backdrop-blur-xl"
                   style={{
                     borderColor:
-                      "color-mix(in srgb, var(--accent) 28%, var(--border))",
+                      "color-mix(in srgb, var(--accent) 26%, var(--border))",
                   }}
                 >
-                  <div className="mb-5 rounded-2xl bg-[var(--surface-2)] p-4 text-sm text-[var(--text-muted)]">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-4 text-sm text-[var(--text-muted)]">
                     <span
                       className="font-semibold"
                       style={{ color: "var(--accent)" }}
                     >
                       {selectedAgent.name}
                     </span>{" "}
-                    is ready. Live Gemini chat and voice conversations arrive in
-                    the next stage.
+                    conversation view — real-time chat and voice streaming
+                    connect in the next stage.
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="mt-5">
                     <input
                       type="text"
                       disabled
-                      placeholder={`Message ${selectedAgent.name} (coming in Stage E)...`}
-                      className="min-h-12 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-70"
+                      placeholder={`Message ${selectedAgent.name} (coming next)...`}
+                      className="min-h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-65"
                     />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOrbState((prev) =>
-                          prev === "listening" ? "idle" : "listening",
-                        )
-                      }
-                      aria-label="Toggle listening preview"
-                      title="Preview mic listening animation"
-                      className="theme-transition inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl text-white shadow-sm hover:opacity-95"
+                  </div>
+                </div>
+
+                {/* Large round mic button at bottom centre with gentle pulse */}
+                <div className="flex flex-col items-center pb-2">
+                  <div className="relative inline-flex items-center justify-center">
+                    <span
+                      aria-hidden="true"
+                      className="mic-pulse-ring pointer-events-none absolute inset-0 rounded-full"
                       style={{
                         background:
                           "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Start speaking to ${selectedAgent.name} (coming soon)`}
+                      title="Voice input arrives in Stage G"
+                      className="theme-transition relative inline-flex h-16 w-16 cursor-pointer items-center justify-center rounded-full text-white shadow-lg hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                        boxShadow:
+                          "0 14px 32px -10px color-mix(in srgb, var(--accent) 60%, transparent)",
                       }}
                     >
                       <svg
@@ -495,10 +504,13 @@ export function HubPage() {
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
-                        className="h-5 w-5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-7 w-7"
                       >
                         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                        <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                        <path d="M12 19v3" />
                       </svg>
                     </button>
                   </div>
@@ -506,6 +518,7 @@ export function HubPage() {
               </section>
             </div>
           )}
+          </div>
         </main>
       </div>
     </div>

@@ -90,6 +90,14 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/app/settings"
+              element={
+                <ProtectedRoute>
+                  <HubPage section="settings" />
+                </ProtectedRoute>
+              }
+            />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AuthProvider>

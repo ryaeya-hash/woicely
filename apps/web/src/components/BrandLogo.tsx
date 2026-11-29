@@ -11,7 +11,7 @@ const SIZE_CLASSES: Record<NonNullable<BrandLogoProps["size"]>, string> = {
 };
 
 /**
- * Renders the white Woicely waveform logo inside its indigo-to-mint rounded square.
+ * Renders the Woicely rounded-square app icon alongside the bold italic wordmark.
  */
 export function BrandLogo({
   size = "md",
@@ -21,25 +21,25 @@ export function BrandLogo({
   return (
     <div className="inline-flex items-center gap-3">
       <div
-        className={`shrink-0 overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10 ${SIZE_CLASSES[size]}`}
+        className={`shrink-0 overflow-hidden shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${SIZE_CLASSES[size]}`}
         style={{
-          background: "linear-gradient(180deg, var(--hub-from), var(--hub-to))",
+          background: "var(--brand-gradient)",
         }}
       >
         <img
           src="/logo.jpeg"
-          alt="Woicely logo"
+          alt="Woicely icon"
           className="h-full w-full object-cover"
         />
       </div>
 
       {showTitle && (
         <div className="min-w-0 text-left">
-          <span className="block text-base font-semibold tracking-tight text-[var(--text)]">
-            Woicely
+          <span className="wordmark block text-sm text-[var(--text)]">
+            WOICELY
           </span>
           {subtitle && (
-            <span className="block truncate text-xs text-[var(--text-muted)]">
+            <span className="mt-0.5 block truncate text-xs text-[var(--text-muted)]">
               {subtitle}
             </span>
           )}
