@@ -1,15 +1,18 @@
 import { type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { HubPage } from "./pages/HubPage";
+import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { SignupPage } from "./pages/SignupPage";
 
 function LoadingScreen() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <div className="flex items-center gap-2.5 text-sm text-zinc-500">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-zinc-400" />
+    <main className="flex min-h-screen items-center justify-center bg-[var(--public-bg)] px-6 text-[var(--public-muted)]">
+      <div className="flex items-center gap-2.5 text-sm">
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--public-muted)]" />
         <span>Loading session...</span>
       </div>
     </main>
@@ -35,44 +38,63 @@ function PublicOnlyRoute({ children }: { children: ReactNode }) {
     return <LoadingScreen />;
   }
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/app" replace />;
   }
   return <>{children}</>;
 }
 
 export function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <HubPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/login"
-            element={
-              <PublicOnlyRoute>
-                <LoginPage />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <PublicOnlyRoute>
-                <RegisterPage />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <PublicOnlyRoute>
+                  <LandingPage />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <LoginPage />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/signup"
+              element={
+                <PublicOnlyRoute>
+                  <SignupPage />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/register" element={<Navigate to="/signup" replace />} />
+            <Route
+              path="/app"
+              element={
+                <ProtectedRoute>
+                  <HubPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/app/agents/:agentId"
+              element={
+                <ProtectedRoute>
+                  <HubPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

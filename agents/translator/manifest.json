@@ -1,0 +1,12 @@
+{
+  "id": "translator",
+  "name": "Voice Translator",
+  "tagline": "Live voice translation across languages",
+  "accent": "#e11d48",
+  "gradient": ["#e11d48", "#fb7185"],
+  "orb": "radial-gradient(circle at 35% 35%, #fecdd3, #e11d48 70%, #881337)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en", "hi", "mr", "es", "fr"],
+  "tools": [],
+  "mode": "chat"
+}

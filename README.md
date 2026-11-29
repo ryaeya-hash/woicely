@@ -55,7 +55,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser. Unauthenticated visitors are redirected to `/login`, where you can sign in or navigate to `/register` to create an account.
+Open `http://localhost:5173` in your browser to see the public landing page (`/`), then use **SIGN UP** (`/signup`) or **LOG IN** (`/login`) to enter the protected hub at `/app`.
 
 ### 4. Run Tests
 

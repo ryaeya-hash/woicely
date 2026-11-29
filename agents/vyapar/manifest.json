@@ -1,0 +1,12 @@
+{
+  "id": "vyapar",
+  "name": "VyaparVoice",
+  "tagline": "Voice udhaar ledger, billing, and shop assistant",
+  "accent": "#2563eb",
+  "gradient": ["#1d4ed8", "#0ea5e9"],
+  "orb": "radial-gradient(circle at 35% 35%, #bae6fd, #2563eb 70%, #1e3a8a)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en", "hi", "mr"],
+  "tools": [],
+  "mode": "custom"
+}

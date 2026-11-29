@@ -1,16 +1,513 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* Neutral default theme; active agents override these CSS variables from manifest.json. */
-:root {
-  --accent: #52525b;
-  --accent-2: #a1a1aa;
-  --orb: radial-gradient(circle at 35% 35%, #d4d4d8, #52525b 70%, #27272a);
+/* Allow smooth 300ms interpolation of --accent and --accent-2 across gradients and borders. */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #18181b;
 }
 
+@property --accent-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #52525b;
+}
+
+/* Rotatable angle for the 3px brand-gradient border on primary pill CTAs. */
+@property --cta-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 180deg;
+}
+
+:root {
+  color-scheme: light;
+
+  /* App (/app) neutral light surface tokens */
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --border: #e4e4e7;
+  --text: #18181b;
+  --text-muted: #71717a;
+
+  /* Shared Woicely brand gradient sampled from assets/brand/logo.jpeg */
+  --brand-1: #6230e0;
+  --brand-2: #4886d8;
+  --brand-3: #36d69e;
+  --brand-gradient: linear-gradient(
+    180deg,
+    var(--brand-1) 0%,
+    var(--brand-2) 50%,
+    var(--brand-3) 100%
+  );
+  --hub-from: var(--brand-1);
+  --hub-to: var(--brand-3);
+
+  /* Shared dark tokens for public, login, signup, and 404 pages */
+  --public-bg: #05050a;
+  --public-surface: #0e0e14;
+  --public-border: rgba(255, 255, 255, 0.08);
+  --public-text: #ffffff;
+  --public-muted: #a1a1aa;
+
+  /* Typography */
+  --font-display: "Syne", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+
+  /* Neutral default app theme; active agents override --accent, --accent-2, and --orb. */
+  --accent: #18181b;
+  --accent-2: #52525b;
+  --orb: radial-gradient(circle at 35% 35%, #e4e4e7, #71717a 68%, #27272a);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #05050a;
+  --surface: #0e0e14;
+  --surface-2: #171720;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #ffffff;
+  --text-muted: #a1a1aa;
+
+  --accent: #f4f4f5;
+  --accent-2: #a1a1aa;
+  --orb: radial-gradient(circle at 35% 35%, #71717a, #3f3f46 68%, #18181b);
+}
+
+html,
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #fafafa;
-  color: #18181b;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--public-bg);
+  color: var(--public-text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  transition:
+    --accent 300ms ease,
+    --accent-2 300ms ease,
+    background-color 300ms ease,
+    color 300ms ease;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.wordmark {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.theme-transition {
+  transition:
+    --accent 300ms ease,
+    --accent-2 300ms ease,
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    box-shadow 300ms ease,
+    opacity 300ms ease,
+    transform 300ms ease;
+}
+
+/* Primary white pill CTA with a 3px brand-gradient border */
+.cta-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from var(--cta-angle),
+    var(--brand-1) 0deg,
+    var(--brand-2) 120deg,
+    var(--brand-3) 220deg,
+    var(--brand-1) 360deg
+  );
+  box-shadow: 0 10px 30px -12px rgba(98, 48, 224, 0.35);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease;
+}
+
+.cta-pill:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 36px -10px rgba(98, 48, 224, 0.52),
+    0 10px 28px -12px rgba(54, 214, 158, 0.45);
+  animation: cta-spin 4s linear infinite;
+}
+
+.cta-pill:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.cta-pill-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 2.25rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  color: #05050a;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+@keyframes cta-spin {
+  to {
+    --cta-angle: 540deg;
+  }
+}
+
+/* Hero headline word reveal + vertical gradient shimmer on "say" */
+@keyframes word-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes brand-shimmer {
+  0%,
+  100% {
+    background-position: 50% 0%;
+  }
+  50% {
+    background-position: 50% 100%;
+  }
+}
+
+.hero-word {
+  display: inline-block;
+  opacity: 0;
+  animation: word-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-gradient-word {
+  background-image: linear-gradient(
+    180deg,
+    var(--brand-1) 0%,
+    var(--brand-2) 38%,
+    var(--brand-3) 68%,
+    var(--brand-1) 100%
+  );
+  background-size: 100% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    word-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    brand-shimmer 7s ease-in-out infinite;
+}
+
+/* Mesh gradient drifting blobs (transform + opacity only) */
+@keyframes mesh-drift-1 {
+  0%,
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8%, 6%, 0) scale(1.08);
+  }
+}
+
+@keyframes mesh-drift-2 {
+  0%,
+  100% {
+    transform: translate3d(6%, -6%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-8%, 8%, 0) scale(0.96);
+  }
+}
+
+@keyframes mesh-drift-3 {
+  0%,
+  100% {
+    transform: translate3d(-4%, 6%, 0) scale(0.98);
+  }
+  50% {
+    transform: translate3d(7%, -5%, 0) scale(1.07);
+  }
+}
+
+@keyframes mesh-drift-4 {
+  0%,
+  100% {
+    transform: translate3d(5%, 5%, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(-7%, -7%, 0) scale(1.09);
+  }
+}
+
+@keyframes mesh-drift-5 {
+  0%,
+  100% {
+    transform: translate3d(0%, -5%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-5%, 6%, 0) scale(0.94);
+  }
+}
+
+.mesh-blob-1 {
+  animation: mesh-drift-1 22s ease-in-out infinite;
+}
+.mesh-blob-2 {
+  animation: mesh-drift-2 26s ease-in-out infinite;
+}
+.mesh-blob-3 {
+  animation: mesh-drift-3 24s ease-in-out infinite;
+}
+.mesh-blob-4 {
+  animation: mesh-drift-4 28s ease-in-out infinite;
+}
+.mesh-blob-5 {
+  animation: mesh-drift-5 20s ease-in-out infinite;
+}
+
+/* Inline SVG equalizer waveform bars + cursive "ly" */
+@keyframes eq-pulse-a {
+  0%,
+  100% {
+    transform: scaleY(0.76);
+  }
+  45% {
+    transform: scaleY(1.08);
+  }
+}
+
+@keyframes eq-pulse-b {
+  0%,
+  100% {
+    transform: scaleY(0.92);
+  }
+  50% {
+    transform: scaleY(0.66);
+  }
+}
+
+@keyframes eq-pulse-c {
+  0%,
+  100% {
+    transform: scaleY(0.72);
+  }
+  55% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes draw-ly {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 620;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.eq-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.eq-bar-1 {
+  animation: eq-pulse-a 1.8s ease-in-out infinite;
+}
+.eq-bar-2 {
+  animation: eq-pulse-b 1.5s ease-in-out 0.2s infinite;
+}
+.eq-bar-3 {
+  animation: eq-pulse-c 1.9s ease-in-out 0.35s infinite;
+}
+.eq-bar-4 {
+  animation: eq-pulse-a 1.6s ease-in-out 0.55s infinite;
+}
+.eq-bar-5 {
+  animation: eq-pulse-b 1.7s ease-in-out 0.75s infinite;
+}
+
+.ly-stroke {
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  animation: draw-ly 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+/* Scroll reveal utility (opacity + transform only) */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* App (/app) Orb animations */
+@keyframes orb-idle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+@keyframes orb-listening {
+  0%,
+  100% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.075);
+  }
+}
+
+@keyframes orb-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes orb-thinking-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orb-thinking-pulse {
+  0%,
+  100% {
+    transform: scale(0.985);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+.orb-idle {
+  animation: orb-idle 4.8s ease-in-out infinite;
+}
+
+.orb-listening {
+  animation: orb-listening 1.35s ease-in-out infinite;
+}
+
+.orb-ring {
+  animation: orb-ring 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
+}
+
+.orb-thinking {
+  animation: orb-thinking-pulse 1.8s ease-in-out infinite;
+}
+
+.orb-thinking-sheen {
+  animation: orb-thinking-spin 2.2s linear infinite;
+}
+
+/* Flowing top accent bar and inner orb color drift (transform-only) */
+@keyframes flow-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes orb-swirl {
+  0% {
+    transform: rotate(0deg) scale(1.22);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.3);
+  }
+  100% {
+    transform: rotate(360deg) scale(1.22);
+  }
+}
+
+.flow-gradient-track {
+  width: 200%;
+  animation: flow-x 6.5s linear infinite;
+  will-change: transform;
+}
+
+.orb-color-flow {
+  animation: orb-swirl 11s linear infinite;
+  will-change: transform;
+}
+
+/* Respect user motion preferences across all landing, auth, and app animations */
+@media (prefers-reduced-motion: reduce) {
+  .hero-word,
+  .hero-gradient-word,
+  .mesh-blob-1,
+  .mesh-blob-2,
+  .mesh-blob-3,
+  .mesh-blob-4,
+  .mesh-blob-5,
+  .eq-bar-1,
+  .eq-bar-2,
+  .eq-bar-3,
+  .eq-bar-4,
+  .eq-bar-5,
+  .ly-stroke,
+  .orb-idle,
+  .orb-listening,
+  .orb-ring,
+  .orb-thinking,
+  .orb-thinking-sheen,
+  .flow-gradient-track,
+  .orb-color-flow,
+  .cta-pill:hover:not(:disabled) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .cta-pill,
+  .theme-transition {
+    transition: none;
+  }
 }

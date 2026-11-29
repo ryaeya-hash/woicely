@@ -1,0 +1,12 @@
+{
+  "id": "notes",
+  "name": "Voice Notes",
+  "tagline": "Speak freely and get aesthetic structured notes",
+  "accent": "#d97706",
+  "gradient": ["#d97706", "#f59e0b"],
+  "orb": "radial-gradient(circle at 35% 35%, #fde68a, #d97706 70%, #92400e)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en"],
+  "tools": [],
+  "mode": "chat"
+}
