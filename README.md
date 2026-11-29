@@ -17,6 +17,12 @@ Multi-agent voice assistant hub.
 Copy-Item .env.example .env
 ```
 
+Set a strong `JWT_SECRET` value in `.env` before starting the backend (for example, generate one in PowerShell):
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
 ### 2. Start the Backend API (`apps/api`)
 
 From the repository root:
@@ -30,7 +36,13 @@ uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
 
 > If PowerShell blocks script activation, run `.\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt` and `.\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000` directly.
 
-The API health endpoint is available at `http://127.0.0.1:8000/health`.
+On startup, the API creates the SQLite database (`woicely.db`) and `users` table automatically.
+
+Key endpoints:
+- `GET /health` — Readiness check (`{"status": "ok", "message": "API connected"}`)
+- `POST /auth/register` — Create an account (`name`, `email`, `password` min 8 chars)
+- `POST /auth/login` — Sign in with email and password (`access_token`)
+- `GET /me` — Protected endpoint requiring `Authorization: Bearer <token>`
 
 ### 3. Start the Frontend Web App (`apps/web`)
 
@@ -42,4 +54,18 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser. The page checks `GET /health` and displays **API connected** when the backend is running.
+Open `http://localhost:5173` in your browser. Unauthenticated visitors are redirected to `/login`, where you can sign in or navigate to `/register` to create an account.
+
+### 4. Run Tests
+
+Run the backend authentication test suite from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s apps/api/tests -v
+```
+
+Verify the frontend TypeScript check and production build:
+
+```powershell
+npm --prefix apps/web run build
+```

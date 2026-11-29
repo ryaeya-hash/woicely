@@ -1,5 +1,6 @@
 """FastAPI entry point for the Woicely multi-agent hub."""
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 import sys
 from fastapi import FastAPI
@@ -11,7 +12,10 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from apps.api import models  # noqa: E402, F401
+from apps.api.auth import router as auth_router  # noqa: E402
 from core.config import get_settings  # noqa: E402
+from core.database import init_db  # noqa: E402
 
 
 class HealthResponse(BaseModel):
@@ -21,6 +25,13 @@ class HealthResponse(BaseModel):
     message: str
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize database tables on application startup."""
+    init_db()
+    yield
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
@@ -28,6 +39,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="Woicely API",
         version="0.1.0",
+        lifespan=lifespan,
     )
 
     application.add_middleware(
@@ -37,6 +49,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(auth_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     def health_check() -> HealthResponse:
