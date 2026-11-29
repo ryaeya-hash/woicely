@@ -1,6 +1,7 @@
 """FastAPI entry point for the Woicely multi-agent hub."""
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 import sys
 from fastapi import FastAPI
@@ -37,6 +38,11 @@ async def lifespan(application: FastAPI):
 
 def create_app(agents_dir: Path | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    if not logging.getLogger().handlers:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(levelname)s:     %(name)s - %(message)s",
+        )
     settings = get_settings()
 
     application = FastAPI(
