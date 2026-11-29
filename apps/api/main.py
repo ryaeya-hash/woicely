@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
 import sys
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -14,10 +14,13 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from apps.api import models  # noqa: E402, F401
-from apps.api.auth import router as auth_router  # noqa: E402
+from apps.api.auth import get_current_user, router as auth_router  # noqa: E402
+from apps.api.chat import router as chat_router  # noqa: E402
+from apps.api.models import User  # noqa: E402
 from apps.api.registry import DEFAULT_AGENTS_DIR, router as agents_router, scan_agents  # noqa: E402
 from core.config import get_settings  # noqa: E402
 from core.database import init_db  # noqa: E402
+from core.llm_client import check_llm_health  # noqa: E402
 
 
 class HealthResponse(BaseModel):
@@ -25,6 +28,14 @@ class HealthResponse(BaseModel):
 
     status: str
     message: str
+
+
+class LLMHealthResponse(BaseModel):
+    """Schema for the authenticated Gemini readiness check response."""
+
+    status: str
+    model: str
+    detail: str
 
 
 @asynccontextmanager
@@ -46,7 +57,7 @@ def create_app(agents_dir: Path | None = None) -> FastAPI:
     settings = get_settings()
 
     application = FastAPI(
-        title="Woicely API",
+        title="Woicly API",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -63,11 +74,24 @@ def create_app(agents_dir: Path | None = None) -> FastAPI:
 
     application.include_router(auth_router)
     application.include_router(agents_router)
+    application.include_router(chat_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     def health_check() -> HealthResponse:
         """Return API health status for readiness checks."""
         return HealthResponse(status="ok", message="API connected")
+
+    @application.get("/health/llm", response_model=LLMHealthResponse, tags=["system"])
+    def llm_health_check(
+        _current_user: User = Depends(get_current_user),
+    ) -> LLMHealthResponse:
+        """Run a tiny Gemini probe for logged-in users and report ok or the specific error."""
+        ok, model, detail = check_llm_health()
+        return LLMHealthResponse(
+            status="ok" if ok else "error",
+            model=model,
+            detail=detail,
+        )
 
     return application
 

@@ -45,7 +45,7 @@ export function GradientPillButton({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`cta-pill cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`cta-pill cursor-pointer disabled:cursor-default disabled:opacity-45 ${className}`}
     >
       <span className="cta-pill-inner">{children}</span>
     </button>

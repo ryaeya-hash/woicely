@@ -78,3 +78,66 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+MAX_CHAT_MESSAGE_LENGTH = 2000
+
+
+class ChatRequest(BaseModel):
+    """Payload for sending a chat message to an agent."""
+
+    agent_id: str = Field(..., min_length=1, max_length=64)
+    conversation_id: int | None = None
+    message: str = Field(..., min_length=1, max_length=MAX_CHAT_MESSAGE_LENGTH)
+
+    @field_validator("agent_id")
+    @classmethod
+    def validate_agent_id(cls, value: str) -> str:
+        """Trim agent identifier."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("agent_id is required.")
+        return cleaned
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        """Ensure message is non-empty and within length limits."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Please enter a message.")
+        if len(cleaned) > MAX_CHAT_MESSAGE_LENGTH:
+            raise ValueError(
+                f"Message must be {MAX_CHAT_MESSAGE_LENGTH} characters or fewer."
+            )
+        return cleaned
+
+
+class MessageResponse(BaseModel):
+    """Public representation of a saved chat message."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    conversation_id: int
+    role: str
+    content: str
+    created_at: datetime
+
+
+class ConversationSummary(BaseModel):
+    """Summary metadata for a user's conversation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConversationDetail(ConversationSummary):
+    """Conversation metadata paired with its ordered messages."""
+
+    messages: list[MessageResponse]

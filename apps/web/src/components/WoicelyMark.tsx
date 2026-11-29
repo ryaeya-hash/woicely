@@ -16,7 +16,7 @@ export function WoicelyMark({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="Woicely waveform logo"
+      aria-label="Woicly waveform logo"
       className={className}
     >
       {/* Left W-joined waveform bars */}

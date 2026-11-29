@@ -55,7 +55,7 @@ export function LoginPage() {
           to="/"
           className="wordmark inline-flex min-h-[44px] items-center text-sm text-white transition-opacity hover:opacity-80"
         >
-          WOICELY
+          WOICLY
         </Link>
       </header>
 

@@ -50,8 +50,65 @@ class AgentRegistryTests(unittest.TestCase):
 
         echo = next((agent for agent in loaded if agent.id == "echo"), None)
         self.assertIsNotNone(echo)
-        self.assertEqual(echo.name, "Echo")
+        self.assertEqual(echo.name, "Woicly")
         self.assertEqual(echo.mode, "chat")
+        self.assertTrue(echo.greeting)
+        self.assertLessEqual(len(echo.suggestions), 3)
+
+    def test_greeting_and_suggestions_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            agents_dir = Path(tmp)
+            custom_dir = agents_dir / "custom"
+            custom_dir.mkdir()
+            (custom_dir / "prompt.md").write_text("Custom prompt.", encoding="utf-8")
+            (custom_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "id": "custom",
+                        "name": "Custom",
+                        "tagline": "Custom greeting and chips",
+                        "accent": "#64748b",
+                        "gradient": ["#64748b", "#94a3b8"],
+                        "orb": "radial-gradient(circle, #cbd5e1, #64748b)",
+                        "systemPrompt": "prompt.md",
+                        "languages": ["en"],
+                        "tools": [],
+                        "mode": "chat",
+                        "greeting": "Welcome to Custom!",
+                        "suggestions": ["One", "Two", "Three"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = scan_agents(agents_dir)
+            self.assertEqual(len(loaded), 1)
+            self.assertEqual(loaded[0].greeting, "Welcome to Custom!")
+            self.assertEqual(loaded[0].suggestions, ["One", "Two", "Three"])
+
+            # More than 3 suggestions should be rejected and skipped.
+            too_many_dir = agents_dir / "too_many"
+            too_many_dir.mkdir()
+            (too_many_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "id": "too_many",
+                        "name": "Too Many",
+                        "tagline": "Too many chips",
+                        "accent": "#64748b",
+                        "gradient": ["#64748b", "#94a3b8"],
+                        "orb": "radial-gradient(circle, #cbd5e1, #64748b)",
+                        "systemPrompt": "Inline prompt",
+                        "languages": ["en"],
+                        "tools": [],
+                        "mode": "chat",
+                        "suggestions": ["1", "2", "3", "4"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertLogs("apps.api.registry", level="WARNING"):
+                loaded_after = scan_agents(agents_dir)
+            self.assertEqual([a.id for a in loaded_after], ["custom"])
 
     def test_broken_manifests_are_skipped_with_warning(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -179,7 +236,17 @@ class AgentRegistryTests(unittest.TestCase):
                 self.assertIsNotNone(echo)
                 self.assertEqual(
                     set(echo.model_dump().keys()),
-                    {"id", "name", "tagline", "accent", "gradient", "orb", "languages"},
+                    {
+                        "id",
+                        "name",
+                        "tagline",
+                        "accent",
+                        "gradient",
+                        "orb",
+                        "languages",
+                        "greeting",
+                        "suggestions",
+                    },
                 )
             finally:
                 Base.metadata.drop_all(bind=engine)

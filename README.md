@@ -1,4 +1,4 @@
-# Woicely
+# Woicly
 
 Multi-agent voice assistant hub.
 
@@ -40,10 +40,13 @@ On startup, the API creates the SQLite database (`woicely.db`) and `users` table
 
 Key endpoints:
 - `GET /health` — Readiness check (`{"status": "ok", "message": "API connected"}`)
+- `GET /health/llm` — Protected Gemini probe reporting `ok` or the specific configuration/API error
 - `POST /auth/register` — Create an account (`name`, `email`, `password` min 8 chars)
 - `POST /auth/login` — Sign in with email and password (`access_token`)
 - `GET /me` — Protected endpoint requiring `Authorization: Bearer <token>`
 - `GET /agents` — Protected endpoint listing valid agents scanned from `agents/*/manifest.json` on startup
+- `POST /chat` — Protected SSE streaming endpoint talking to Gemini via `core/llm_client.py`
+- `GET /conversations`, `GET /conversations/{id}`, `DELETE /conversations/{id}` — Protected, user-scoped chat history endpoints
 
 ### 3. Start the Frontend Web App (`apps/web`)
 

@@ -16,6 +16,12 @@ logger = logging.getLogger(__name__)
 
 AGENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 DEFAULT_AGENTS_DIR = Path(__file__).resolve().parent.parent.parent / "agents"
+DEFAULT_GREETING = "Hi! How can I help you today?"
+DEFAULT_SUGGESTIONS = [
+    "Tell me what you can help with",
+    "Help me organize my thoughts",
+    "Summarize something quickly",
+]
 
 router = APIRouter(tags=["agents"])
 
@@ -33,6 +39,11 @@ class AgentManifest(BaseModel):
     languages: list[str] = Field(..., min_length=1)
     tools: list[str] = Field(default_factory=list)
     mode: Literal["chat", "custom"]
+    greeting: str = Field(default=DEFAULT_GREETING, max_length=240)
+    suggestions: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_SUGGESTIONS),
+        max_length=3,
+    )
 
     @field_validator("id")
     @classmethod
@@ -81,6 +92,26 @@ class AgentManifest(BaseModel):
             raise ValueError("tools entries must be non-empty strings.")
         return cleaned
 
+    @field_validator("greeting")
+    @classmethod
+    def validate_greeting(cls, value: str) -> str:
+        """Ensure greeting is a non-empty string."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("greeting must be a non-empty string.")
+        return cleaned
+
+    @field_validator("suggestions")
+    @classmethod
+    def validate_suggestions(cls, values: list[str]) -> list[str]:
+        """Ensure suggestions contains at most 3 non-empty strings."""
+        cleaned = [item.strip() for item in values]
+        if len(cleaned) > 3:
+            raise ValueError("suggestions may contain at most 3 items.")
+        if any(not item for item in cleaned):
+            raise ValueError("suggestions entries must be non-empty strings.")
+        return cleaned
+
 
 class AgentSummary(BaseModel):
     """Public agent metadata exposed by GET /agents."""
@@ -92,6 +123,24 @@ class AgentSummary(BaseModel):
     gradient: list[str]
     orb: str
     languages: list[str]
+    greeting: str
+    suggestions: list[str]
+
+
+def resolve_system_prompt(
+    manifest: AgentManifest,
+    agents_dir: Path = DEFAULT_AGENTS_DIR,
+) -> str:
+    """Load the markdown system prompt file (or inline prompt) for an agent."""
+    if not manifest.systemPrompt.endswith(".md"):
+        return manifest.systemPrompt
+    agent_dir = (agents_dir / manifest.id).resolve()
+    prompt_path = (agent_dir / manifest.systemPrompt).resolve()
+    if not prompt_path.is_relative_to(agent_dir) or not prompt_path.is_file():
+        raise ValueError(
+            f"Prompt file '{manifest.systemPrompt}' for agent '{manifest.id}' was not found."
+        )
+    return prompt_path.read_text(encoding="utf-8").strip()
 
 
 def load_manifest(manifest_path: Path) -> AgentManifest:

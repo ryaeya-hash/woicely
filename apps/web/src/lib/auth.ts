@@ -26,9 +26,12 @@ export interface AgentSummary {
   gradient: [string, string];
   orb: string;
   languages: string[];
+  greeting: string;
+  suggestions: string[];
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const TOKEN_STORAGE_KEY = "woicely_access_token";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -98,7 +101,7 @@ interface ErrorPayload {
   detail?: string | ValidationDetailItem[];
 }
 
-function extractErrorMessage(payload: unknown, fallback: string): string {
+export function extractErrorMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== "object") {
     return fallback;
   }

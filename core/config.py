@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    gemini_fallback_model: str = ""
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",

@@ -27,7 +27,7 @@ const HOW_IT_WORKS_STEPS = [
   },
   {
     title: "Say what you need.",
-    description: "Talk naturally. Woicely routes your voice to the right mind.",
+    description: "Talk naturally. Woicly routes your voice to the right mind.",
     icon: (
       <svg
         aria-hidden="true"
@@ -104,7 +104,7 @@ export function LandingPage() {
           to="/"
           className="wordmark inline-flex min-h-[44px] items-center text-sm text-white transition-opacity hover:opacity-80"
         >
-          WOICELY
+          WOICLY
         </Link>
 
         <nav className="flex items-center">
@@ -147,7 +147,7 @@ export function LandingPage() {
               className="hero-word mt-6 max-w-md text-lg leading-relaxed text-[var(--public-muted)] sm:text-xl"
               style={{ animationDelay: "360ms" }}
             >
-              Woicely is your voice, put to work.
+              Woicly is your voice, put to work.
             </p>
 
             <div
@@ -279,7 +279,7 @@ export function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-[var(--public-border)]">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-8 sm:px-10">
-          <span className="wordmark text-xs text-white">WOICELY</span>
+          <span className="wordmark text-xs text-white">WOICLY</span>
           <span className="text-xs text-[var(--public-muted)]">
             Voice, put to work.
           </span>

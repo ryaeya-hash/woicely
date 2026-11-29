@@ -28,7 +28,7 @@ export function BrandLogo({
       >
         <img
           src="/logo.jpeg"
-          alt="Woicely icon"
+          alt="Woicly icon"
           className="h-full w-full object-cover"
         />
       </div>
@@ -36,7 +36,7 @@ export function BrandLogo({
       {showTitle && (
         <div className="min-w-0 text-left">
           <span className="wordmark block text-sm text-[var(--text)]">
-            WOICELY
+            WOICLY
           </span>
           {subtitle && (
             <span className="mt-0.5 block truncate text-xs text-[var(--text-muted)]">
