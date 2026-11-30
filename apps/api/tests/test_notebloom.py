@@ -63,10 +63,10 @@ class NoteBloomTests(unittest.TestCase):
             self.assertEqual(delete_note(note["id"], user_id=alice.id, db=db).status_code, 204)
 
     def test_ai_organisation_uses_shared_llm_client(self):
-        response = '{"title":"Study","content":"## Summary\\n\\n- Magnetic flux links two coils.","concepts":[{"name":"Transformer","kind":"transformer"}],"diagrams":[{"title":"Transformer","kind":"transformer","nodes":[{"id":"primary","label":"Primary winding","x":20,"y":50},{"id":"core","label":"Magnetic core","x":50,"y":50},{"id":"secondary","label":"Secondary winding","x":80,"y":50}],"edges":[{"from":"primary","to":"core","label":"flux"},{"from":"core","to":"secondary","label":"flux"}]}]}'
+        response = '{"title":"Study","content":"## Notes\\n\\n- Magnetic flux links two coils.","concepts":[{"name":"Transformer","kind":"transformer"}],"diagrams":[{"title":"Transformer","kind":"transformer","nodes":[{"id":"primary","label":"Primary winding","x":20,"y":50},{"id":"core","label":"Magnetic core","x":50,"y":50},{"id":"secondary","label":"Secondary winding","x":80,"y":50}],"edges":[{"from":"primary","to":"core","label":"flux"},{"from":"core","to":"secondary","label":"flux"}]}]}'
         with patch("apps.api.notebloom.get_settings", return_value=type("Settings", (), {"gemini_api_key": "configured"})()), patch("apps.api.notebloom.llm_client.stream_chat_reply", return_value=iter([response])) as call:
             result = organise(OrganiseInput(text="raw lecture"), user_id=1)
-        self.assertIn("## Summary", result["content"])
+        self.assertIn("## Notes", result["content"])
         self.assertEqual(call.call_args.args[-1], "raw lecture")
         self.assertEqual(len(result["diagrams"]), 1)
         self.assertEqual(result["diagrams"][0]["nodes"][1]["label"], "Magnetic core")
@@ -83,7 +83,7 @@ class NoteBloomTests(unittest.TestCase):
             result = organise(OrganiseInput(text="A transformer uses primary and secondary windings. Magnetic flux links both coils."), user_id=1)
         self.assertEqual(result["engine"], "local")
         self.assertIn("Transformer", [concept["name"] for concept in result["concepts"]])
-        self.assertIn("## Summary", result["content"])
+        self.assertIn("## Notes", result["content"])
         self.assertIn("- ", result["content"])
         self.assertLessEqual(result["content"].count("transformer"), 2)
         call.assert_not_called()

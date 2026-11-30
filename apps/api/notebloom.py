@@ -107,13 +107,12 @@ def organise_locally(text: str, mode: str) -> dict:
     for utterance in utterances:
         utterance = re.sub(r"^(?:what is|tell me about|explain|write about)\s+", "", utterance, flags=re.IGNORECASE)
         utterance = re.sub(r"\b([\w'-]+)(?:\s+\1\b)+", r"\1", utterance, flags=re.IGNORECASE)
-        sentences.extend(part.strip(" ,;:-") for part in re.split(r"\s+(?:and|but|which|then|also)\s+|,\s*", utterance, flags=re.IGNORECASE) if part.strip(" ,;:-"))
+        sentences.append(utterance.strip(" ,;:-"))
     sentences = list(dict.fromkeys(re.sub(r"\s+", " ", sentence).strip() for sentence in sentences))
     title_words = [word for word in re.findall(r"[\w'-]+", " ".join(sentences[:2]))
                    if word.casefold() not in {"is", "are", "was", "were", "a", "an", "the", "for", "of", "to", "and", "what", "which", "that", "this", "connect", "circulates"}]
     title = " ".join(title_words[:4]).strip().title() or "Untitled note"
-    ranked = sorted(enumerate(sentences), key=lambda item: (-min(len(item[1]), 180), item[0]))
-    key_points = [sentence for _, sentence in sorted(ranked[:4])]
+    key_points = sentences
     summary_points = key_points[:2]
     summary = " ".join(summary_points)[:360]
     concept_map = {
@@ -134,10 +133,7 @@ def organise_locally(text: str, mode: str) -> dict:
     elif mode == "key_points":
         content = "**Key points**\n\n" + "\n".join(f"- {point}" for point in key_points)
     else:
-        content = "## Summary\n\n" + "\n".join(f"- {point}" for point in summary_points)
-        remaining = [point for point in key_points if point not in summary_points]
-        if remaining:
-            content += "\n\n**Key points**\n\n" + "\n".join(f"- {point}" for point in remaining)
+        content = "## Notes\n\n" + "\n".join(f"- {point}" for point in key_points)
     return {"title": title, "content": content, "summary": summary, "key_points": key_points,
             "concepts": concepts, "engine": "local"}
 
@@ -181,7 +177,7 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
     if payload.mode not in {"organise", "summary", "key_points"}:
         raise HTTPException(status_code=422, detail="Unsupported AI note action.")
     intent = {
-        "organise": "Turn the transcript into a concise, well-organized study summary, not a verbatim copy. Use a short '## Summary' heading and 3-6 useful bullets. Add a short **bold subtitle** only when it helps group related points. Remove repeated phrases and filler, do not repeat the same idea in multiple sections, and do not put the title in the content body.",
+        "organise": "Turn the transcript into clear, well-organized notebook notes. Do not summarize or shorten it into only the main ideas: preserve every distinct fact, explanation, example, qualifier, and action item from the source. Correct obvious speech-recognition errors and grammar, remove filler and exact repetition, and group related points under helpful headings with readable bullets. Keep details and relationships intact, and never infer missing information. Do not add a summary section. Do not put the title in the content body.",
         "summary": "Write a concise summary of the supplied notes as a short heading and a few bullets, not a copy of the transcript.",
         "key_points": "Extract only the most important points as concise bullets. Remove repeated phrases and do not copy the full transcript.",
     }[payload.mode]
@@ -189,7 +185,7 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
         return organise_locally(payload.text, payload.mode)
     try:
         raw = "".join(llm_client.stream_chat_reply(
-            f"{intent} Preserve the source meaning and never invent facts; mark unclear source wording as unclear instead of guessing. Return JSON only with title, content (editable Markdown), summary (one or two concise sentences), key_points (3-6 concise strings), concepts as [{{name, kind}}], and diagrams as an array of at most 2 structured diagram objects. Only suggest a diagram when a concept in the source benefits from a visual. Each diagram must be {{title, kind, nodes, edges}}. Nodes are {{id, label, x, y}} where x and y are numeric positions from 0 to 100; edges are {{from, to, label}} and must connect existing node ids. Use clear, accurate labels, show direction with edges, arrange a readable flow or relationship graph, and never return SVG/HTML/code. Keep diagrams editable as data. Valid concept kinds include transformer, binary_search, heart, photosynthesis, stack_queue, osi_model, and general.",
+            f"{intent} Preserve the source meaning and never invent facts; mark unclear source wording as unclear instead of guessing. For the organise mode, include every distinct source point in content and key_points, and leave summary empty. For summary mode, summarize the supplied material in one or two concise sentences and a few bullets. Return JSON only with title, content (editable Markdown), summary, key_points (strings covering the relevant source points), concepts as [{{name, kind}}], and diagrams as an array of at most 2 structured diagram objects. Only suggest a diagram when a concept in the source benefits from a visual. Each diagram must be {{title, kind, nodes, edges}}. Nodes are {{id, label, x, y}} where x and y are numeric positions from 0 to 100; edges are {{from, to, label}} and must connect existing node ids. Use clear, accurate labels, show direction with edges, arrange a readable flow or relationship graph, and never return SVG/HTML/code. Keep diagrams editable as data. Valid concept kinds include transformer, binary_search, heart, photosynthesis, stack_queue, osi_model, and general.",
             [], payload.text,
         )).strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
