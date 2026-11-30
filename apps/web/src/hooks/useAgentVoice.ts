@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { AgentVoiceConfig } from "../lib/auth";
 import {
   getVoiceLanguageLabel,
-  getVoiceService,
+  getVoiceServiceForAgent,
   isMicrophoneSecureOrigin,
   loadAutoListen,
   loadSavedVoiceLang,
@@ -22,6 +23,7 @@ import {
 interface UseAgentVoiceOptions {
   agentId: string;
   manifestLanguages?: string[];
+  voiceConfig?: AgentVoiceConfig | null;
   isStreaming: boolean;
   /** Disable auto-listen follow-up when a tap-only pending confirmation card is awaiting input. */
   hasPendingConfirmation?: boolean;
@@ -33,13 +35,15 @@ interface UseAgentVoiceOptions {
 const NO_SOUND_TIMEOUT_MS = 1500;
 
 /**
- * Stateful hook connecting the UI strictly to the VoiceService interface:
+ * Stateful hook connecting the UI cleanly to per-agent or default VoiceService:
  * manages mic recording, live AnalyserNode intensity, "Sound is not being heard"
- * detection, rapid auto-send, faster streaming TTS, and hands-free Auto-listen.
+ * detection, rapid auto-send, faster streaming TTS with per-agent voice traits,
+ * and hands-free Auto-listen.
  */
 export function useAgentVoice({
   agentId,
   manifestLanguages,
+  voiceConfig,
   isStreaming,
   hasPendingConfirmation = false,
   onInterimTranscript,
@@ -47,8 +51,8 @@ export function useAgentVoice({
   voiceService: customService,
 }: UseAgentVoiceOptions) {
   const voiceService = useMemo(
-    () => customService ?? getVoiceService(),
-    [customService],
+    () => customService ?? getVoiceServiceForAgent(agentId),
+    [customService, agentId],
   );
   const voiceSupported = useMemo(() => voiceService.isSupported(), [voiceService]);
   const isSecureOrigin = useMemo(() => isMicrophoneSecureOrigin(), []);
@@ -76,6 +80,9 @@ export function useAgentVoice({
   const isMutedRef = useRef(isMuted);
   const autoListenRef = useRef(autoListen);
   const voiceRateRef = useRef(voiceRate);
+  const userChangedRateRef = useRef(false);
+  const voiceConfigRef = useRef(voiceConfig);
+  voiceConfigRef.current = voiceConfig;
   const voiceLangRef = useRef(voiceLang);
   const isListeningRef = useRef(isListening);
   const isStreamingRef = useRef(isStreaming);
@@ -187,6 +194,7 @@ export function useAgentVoice({
   }, [clearAutoListenTimer]);
 
   const selectVoiceRate = useCallback((nextRate: VoiceSpeed) => {
+    userChangedRateRef.current = true;
     setVoiceRate(nextRate);
     saveVoiceRate(nextRate);
   }, []);
@@ -395,8 +403,14 @@ export function useAgentVoice({
         setIsListening(false);
       }
       const activeLang = voiceLangRef.current;
+      const agentVoice = voiceConfigRef.current;
+      const effectiveRate = userChangedRateRef.current
+        ? voiceRateRef.current
+        : (agentVoice?.rate ?? voiceRateRef.current);
       voiceService.speak(text, activeLang, buildSpeakCallbacks(activeLang), {
-        rate: voiceRateRef.current,
+        rate: effectiveRate,
+        pitch: agentVoice?.pitch,
+        preferredVoice: agentVoice?.preferredVoice,
       });
     },
     [buildSpeakCallbacks, stopIntensityMeter, voiceService],
@@ -413,11 +427,20 @@ export function useAgentVoice({
         setIsListening(false);
       }
       const activeLang = voiceLangRef.current;
+      const agentVoice = voiceConfigRef.current;
+      const effectiveRate = userChangedRateRef.current
+        ? voiceRateRef.current
+        : (agentVoice?.rate ?? voiceRateRef.current);
       voiceService.speak(
         sentence,
         activeLang,
         buildSpeakCallbacks(activeLang),
-        { append: !isFirstChunk, rate: voiceRateRef.current },
+        {
+          append: !isFirstChunk,
+          rate: effectiveRate,
+          pitch: agentVoice?.pitch,
+          preferredVoice: agentVoice?.preferredVoice,
+        },
       );
     },
     [buildSpeakCallbacks, stopIntensityMeter, voiceService],

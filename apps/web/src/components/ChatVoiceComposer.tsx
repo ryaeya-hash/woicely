@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type ComponentType, type FormEvent, type KeyboardEvent } from "react";
+import { getAgentMicComponent } from "../agent-customizations";
 import {
   VOICE_LANGUAGE_OPTIONS,
   VOICE_SPEED_OPTIONS,
@@ -6,8 +7,12 @@ import {
   type VoiceLangCode,
   type VoiceSpeed,
 } from "../voice";
+import { VoiceMic, type VoiceMicProps, type VoiceMicState } from "./VoiceMic";
 
 interface ChatVoiceComposerProps {
+  agentId?: string;
+  micVariant?: string | null;
+  customMicComponent?: ComponentType<VoiceMicProps> | null;
   inputText: string;
   onInputChange: (next: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -45,6 +50,9 @@ interface ChatVoiceComposerProps {
  * Stop/Copy/Paste controls, and a sleek pill toolbar.
  */
 export function ChatVoiceComposer({
+  agentId,
+  micVariant,
+  customMicComponent,
   inputText,
   onInputChange,
   onSubmit,
@@ -282,6 +290,9 @@ export function ChatVoiceComposer({
     </p>
   );
 
+  const ResolvedMic =
+    customMicComponent ?? getAgentMicComponent(agentId) ?? VoiceMic;
+
   return (
     <div className="mt-4 space-y-3">
       {!isSecureOrigin && (
@@ -356,7 +367,7 @@ export function ChatVoiceComposer({
 
       {!showTextBar ? (
         /* Voice-First Primary Control */
-        <div className="flex flex-col items-center gap-3.5 pt-2">
+        <div data-kit="voice-composer" className="flex flex-col items-center gap-3.5 pt-2">
           {isListening && inputText.trim() && (
             <div className="max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 py-3 text-center text-base text-[var(--text)] shadow-sm">
               &ldquo;{inputText}&rdquo;
@@ -365,110 +376,25 @@ export function ChatVoiceComposer({
 
           {quietMicNotice}
 
-          <div className="relative inline-flex items-center justify-center">
-            {isListening && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 rounded-full border-2 transition-all duration-75 motion-reduce:hidden ${
-                    voiceLevel > 0.02 ? "" : "mic-pulse-ring"
-                  }`}
-                  style={{
-                    borderColor: "var(--accent)",
-                    borderWidth: `${2 + voiceLevel * 3.5}px`,
-                    transform:
-                      voiceLevel > 0.02
-                        ? `scale(${1.14 + voiceLevel * 0.88})`
-                        : undefined,
-                    opacity:
-                      voiceLevel > 0.02 ? 0.32 + voiceLevel * 0.68 : undefined,
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 rounded-full border transition-all duration-75 motion-reduce:hidden ${
-                    voiceLevel > 0.02 ? "" : "mic-pulse-ring"
-                  }`}
-                  style={{
-                    animationDelay: voiceLevel > 0.02 ? undefined : "0.7s",
-                    borderColor: "var(--accent-2)",
-                    borderWidth: `${1.5 + voiceLevel * 2.5}px`,
-                    transform:
-                      voiceLevel > 0.02
-                        ? `scale(${1.06 + voiceLevel * 0.55})`
-                        : undefined,
-                    opacity:
-                      voiceLevel > 0.02 ? 0.38 + voiceLevel * 0.62 : undefined,
-                  }}
-                />
-              </>
-            )}
-
-            {isStreaming ? (
-              <button
-                type="button"
-                aria-label="Stop generating"
-                title="Stop response"
-                onClick={() => {
-                  onInterruptSpeech();
-                  onStopStreaming();
-                }}
-                className="theme-transition relative inline-flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-rose-400/50 bg-rose-500/20 text-white shadow-lg hover:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-400"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-7 w-7 text-rose-200"
-                >
-                  <rect x="6" y="6" width="12" height="12" rx="2.5" />
-                </svg>
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-pressed={isListening}
-                aria-label={isListening ? "Stop listening" : "Start voice input"}
-                onClick={onToggleListening}
-                className="theme-transition relative inline-flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-white shadow-lg hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
-                style={{
-                  background: accentGradient,
-                  transform: isListening
-                    ? `scale(${1 + voiceLevel * 0.2})`
-                    : undefined,
-                  boxShadow: isListening
-                    ? `0 0 0 ${4 + voiceLevel * 14}px color-mix(in srgb, var(--accent) ${28 + Math.round(voiceLevel * 40)}%, transparent), 0 18px 46px -8px color-mix(in srgb, var(--accent) 60%, transparent)`
-                    : "0 16px 36px -10px color-mix(in srgb, var(--accent) 45%, transparent)",
-                }}
-              >
-                {isListening ? (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="h-7 w-7"
-                  >
-                    <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-                  </svg>
-                ) : (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-8 w-8"
-                  >
-                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                    <path d="M12 19v3" />
-                  </svg>
-                )}
-              </button>
-            )}
-          </div>
+          <ResolvedMic
+            state={
+              isListening
+                ? "listening"
+                : isStreaming
+                  ? "thinking"
+                  : isSpeaking
+                    ? "speaking"
+                    : ("idle" satisfies VoiceMicState)
+            }
+            voiceLevel={voiceLevel}
+            accentGradient={accentGradient}
+            variant={micVariant}
+            onToggleListening={onToggleListening}
+            onStopStreaming={() => {
+              onInterruptSpeech();
+              onStopStreaming();
+            }}
+          />
 
           <p className="text-sm font-medium text-[var(--text-muted)]">
             {isStreaming

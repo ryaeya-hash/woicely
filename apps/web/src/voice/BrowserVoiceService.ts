@@ -273,6 +273,7 @@ export class BrowserVoiceService implements VoiceService {
   private isSpeaking = false;
   private speechQueue: string[] = [];
   private activeSpeakRate = DEFAULT_SPEECH_RATE;
+  private activeSpeakPitch = 1;
   private activeSpeakCallbacks: VoiceSpeakCallbacks | null = null;
   private readonly activeUtterances = new Set<UtteranceLike>();
   private speakDelayTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
@@ -550,7 +551,12 @@ export class BrowserVoiceService implements VoiceService {
 
     // Append directly to the active playback queue when streaming sentences in real time.
     const nextRate = options.rate ?? DEFAULT_SPEECH_RATE;
+    const nextPitch =
+      options.pitch !== undefined
+        ? Math.max(0.5, Math.min(2.0, options.pitch))
+        : 1;
     this.activeSpeakRate = nextRate;
+    this.activeSpeakPitch = nextPitch;
     if (options.append && this.isSpeaking) {
       this.speechQueue.push(...chunks);
       if (callbacks.onStart || callbacks.onEnd || callbacks.onError || callbacks.onNoVoice) {
@@ -576,7 +582,13 @@ export class BrowserVoiceService implements VoiceService {
     this.speechQueue = [...chunks];
     this.activeSpeakCallbacks = callbacks;
 
-    const selectedVoice = matchingVoices[0] ?? null;
+    const preferredNeedle = options.preferredVoice?.trim().toLowerCase();
+    const preferredMatch = preferredNeedle
+      ? matchingVoices.find((voice) =>
+          voice.name.toLowerCase().includes(preferredNeedle),
+        )
+      : undefined;
+    const selectedVoice = preferredMatch ?? matchingVoices[0] ?? null;
     let started = false;
 
     const speakNextChunk = () => {
@@ -596,7 +608,7 @@ export class BrowserVoiceService implements VoiceService {
       const utterance = this.createUtterance(nextText);
       utterance.lang = selectedVoice?.lang || locale;
       utterance.rate = this.activeSpeakRate;
-      utterance.pitch = 1;
+      utterance.pitch = this.activeSpeakPitch;
       utterance.volume = 1;
       if (selectedVoice) {
         utterance.voice = selectedVoice;

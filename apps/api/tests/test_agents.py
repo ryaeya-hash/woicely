@@ -29,7 +29,11 @@ class AgentRegistryTests(unittest.TestCase):
     """Verify agent manifest validation, error isolation, and /agents endpoint."""
 
     def test_all_repo_manifests_are_valid(self) -> None:
-        manifest_paths = sorted(DEFAULT_AGENTS_DIR.glob("*/manifest.json"))
+        manifest_paths = sorted(
+            path
+            for path in DEFAULT_AGENTS_DIR.glob("*/manifest.json")
+            if not path.parent.name.startswith("_")
+        )
         self.assertGreaterEqual(len(manifest_paths), 1)
 
         for manifest_path in manifest_paths:
@@ -246,6 +250,7 @@ class AgentRegistryTests(unittest.TestCase):
                         "languages",
                         "greeting",
                         "suggestions",
+                        "voice",
                     },
                 )
 
@@ -276,8 +281,8 @@ class AgentRegistryTests(unittest.TestCase):
                         "id": "valid_agent",
                         "name": "Valid Agent",
                         "tagline": "No tools needed",
-                        "accent": "#10b981",
-                        "gradient": ["#10b981", "#34d399"],
+                        "accent": "#047857",
+                        "gradient": ["#047857", "#10b981"],
                         "orb": "radial-gradient(circle, #6ee7b7, #10b981)",
                         "systemPrompt": "prompt.md",
                         "languages": ["en"],
@@ -297,8 +302,8 @@ class AgentRegistryTests(unittest.TestCase):
                         "id": "broken_tools",
                         "name": "Broken Tools",
                         "tagline": "Missing declared tool",
-                        "accent": "#ef4444",
-                        "gradient": ["#ef4444", "#f97316"],
+                        "accent": "#dc2626",
+                        "gradient": ["#dc2626", "#f97316"],
                         "orb": "radial-gradient(circle, #fca5a5, #ef4444)",
                         "systemPrompt": "prompt.md",
                         "languages": ["en"],

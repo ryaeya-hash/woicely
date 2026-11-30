@@ -18,6 +18,13 @@ export interface HealthResponse {
   message: string;
 }
 
+export interface AgentVoiceConfig {
+  rate?: number;
+  pitch?: number;
+  preferredVoice?: string | null;
+  micVariant?: string | null;
+}
+
 export interface AgentSummary {
   id: string;
   name: string;
@@ -28,6 +35,7 @@ export interface AgentSummary {
   languages: string[];
   greeting: string;
   suggestions: string[];
+  voice?: AgentVoiceConfig | null;
 }
 
 export const API_BASE_URL =

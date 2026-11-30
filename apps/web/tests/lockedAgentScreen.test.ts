@@ -1,0 +1,381 @@
+import { strict as assert } from "node:assert";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { build } from "esbuild";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import {
+  hasUserTapped,
+  markUserTapped,
+  resetAutoplayGateForTest,
+} from "../src/voice/autoplayGate.ts";
+import { BrowserVoiceService } from "../src/voice/BrowserVoiceService.ts";
+import {
+  getVoiceServiceForAgent,
+  registerAgentVoiceService,
+  unregisterAgentVoiceService,
+} from "../src/voice/index.ts";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SRC_ROOT = path.resolve(__dirname, "../src");
+
+interface BundleExports {
+  LockedAgentScreen: React.ComponentType<{
+    agent: {
+      id: string;
+      name: string;
+      tagline: string;
+      accent: string;
+      gradient: string[];
+      orb: string;
+      languages: string[];
+      greeting: string;
+      suggestions: string[];
+      voice?: {
+        rate?: number;
+        pitch?: number;
+        preferredVoice?: string | null;
+        micVariant?: string | null;
+      } | null;
+    };
+    userName?: string | null;
+  }>;
+  registerAgentMic: (
+    agentId: string,
+    component: React.ComponentType<Record<string, unknown>>,
+  ) => void;
+  unregisterAgentMic: (agentId: string) => void;
+}
+
+async function loadLockedAgentScreenForTest(): Promise<BundleExports> {
+  const outfile = path.join(
+    __dirname,
+    `.tmp-locked-agent-screen-${process.pid}.mjs`,
+  );
+
+  const stubPlugin = {
+    name: "test-agent-kit-stubs",
+    setup(pluginBuild: {
+      onResolve: (
+        filter: { filter: RegExp },
+        cb: (args: { path: string }) => { path: string; namespace: string } | undefined,
+      ) => void;
+      onLoad: (
+        filter: { filter: RegExp; namespace: string },
+        cb: () => { contents: string; loader: "ts" },
+      ) => void;
+    }) {
+      pluginBuild.onResolve({ filter: /hooks\/useAgentChat$/ }, () => ({
+        path: "useAgentChat-stub",
+        namespace: "stub",
+      }));
+      pluginBuild.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+        loader: "ts",
+        contents: `
+          export function useAgentChat() {
+            return {
+              conversations: [],
+              historyLoading: false,
+              activeConversationId: null,
+              messages: [],
+              pendingActions: [],
+              resolvingActionId: null,
+              actionErrors: {},
+              loadingMessages: false,
+              isStreaming: false,
+              waitingFirstToken: false,
+              statusMessage: null,
+              streamingBubbleId: null,
+              errorMessage: null,
+              failedPrompt: null,
+              selectConversation: async () => true,
+              startNewChat: () => {},
+              removeConversation: async () => {},
+              sendMessage: async () => {},
+              stopStreaming: () => {},
+              confirmPendingAction: async () => {},
+              cancelPendingAction: async () => {},
+            };
+          }
+        `,
+      }));
+    },
+  };
+
+  try {
+    await build({
+      entryPoints: [path.join(SRC_ROOT, "agent-kit/index.ts")],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      jsx: "automatic",
+      outfile,
+      define: {
+        "import.meta.env.VITE_API_URL": '"http://localhost:8000"',
+        "import.meta.env.DEV": "false",
+      },
+      external: ["react", "react-dom", "react/jsx-runtime"],
+      plugins: [stubPlugin],
+      logLevel: "silent",
+    });
+
+    return (await import(
+      `${pathToFileURL(outfile).href}?t=${Date.now()}`
+    )) as BundleExports;
+  } finally {
+    await unlink(outfile).catch(() => {});
+  }
+}
+
+function extractTagSkeleton(html: string): string {
+  // Keep structural tags and kit identifiers while stripping text and colour/agent attributes.
+  const withoutDataAgent = html
+    .replace(/data-agent-id="[^"]*"/g, 'data-agent-id="*"')
+    .replace(/style="[^"]*"/g, 'style="*"')
+    .replace(/placeholder="[^"]*"/g, 'placeholder="*"')
+    .replace(/<textarea[^>]*>[\s\S]*?<\/textarea>/g, "<textarea>");
+
+  const tags = withoutDataAgent.match(/<\/?[a-zA-Z0-9-]+(?:\s+data-kit="[^"]*")?[^>]*>/g) ?? [];
+  return tags
+    .map((tag) => {
+      const kitMatch = tag.match(/data-kit="([^"]+)"/);
+      const nameMatch = tag.match(/^<\/?([a-zA-Z0-9-]+)/);
+      const prefix = tag.startsWith("</") ? "/" : "";
+      const tagName = nameMatch ? nameMatch[1] : tag;
+      return kitMatch ? `<${prefix}${tagName}[data-kit=${kitMatch[1]}]>` : `<${prefix}${tagName}>`;
+    })
+    .join("");
+}
+
+describe("Locked agent screen & voice autoplay gate", () => {
+  afterEach(() => {
+    resetAutoplayGateForTest();
+  });
+
+  it("renders identical DOM structure for differently coloured assistants", async () => {
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).window = {
+      SpeechRecognition: class {},
+      location: { protocol: "https:", hostname: "localhost" },
+      addEventListener: () => {},
+    };
+
+    try {
+      const { LockedAgentScreen } = await loadLockedAgentScreenForTest();
+
+      const amberHtml = renderToStaticMarkup(
+        React.createElement(LockedAgentScreen, {
+          userName: "Alreya Fernandes",
+          agent: {
+            id: "notes",
+            name: "Voice Notes",
+            tagline: "Speak freely and capture notes",
+            accent: "#b45309",
+            gradient: ["#b45309", "#d97706"],
+            orb: "radial-gradient(circle, #fde68a, #b45309)",
+            languages: ["en"],
+            greeting: "I'm Voice Notes. Tell me what you want to jot down.",
+            suggestions: ["Take a quick note", "Summarize my day", "List action items"],
+          },
+        }),
+      );
+
+      const tealHtml = renderToStaticMarkup(
+        React.createElement(LockedAgentScreen, {
+          userName: "Alreya Fernandes",
+          agent: {
+            id: "coach",
+            name: "Coach Teal",
+            tagline: "Daily clarity coach",
+            accent: "#0f766e",
+            gradient: ["#0f766e", "#14b8a6"],
+            orb: "radial-gradient(circle, #99f6e4, #0f766e)",
+            languages: ["en"],
+            greeting: "I'm Coach Teal. What goal are we tackling?",
+            suggestions: ["Practice intro", "Set 3 goals", "Review habits"],
+          },
+        }),
+      );
+
+      // Core locked markers and controls must be present on both
+      for (const html of [amberHtml, tealHtml]) {
+        assert.match(html, /data-kit="locked-agent-screen"/);
+        assert.match(html, /data-kit="orb"/);
+        assert.match(html, /data-kit="voice-mic"/);
+        assert.match(html, /data-kit="voice-composer"/);
+        assert.match(html, /Hi Alreya, how are you\?/);
+        assert.match(html, /Hear it/);
+        assert.match(html, /h-16 w-16[^>]*sm:h-\[72px\] sm:w-\[72px\]/);
+      }
+
+      // Theme colours and agent copy differ
+      assert.match(amberHtml, /#b45309/);
+      assert.match(amberHtml, /Voice Notes/);
+      assert.match(tealHtml, /#0f766e/);
+      assert.match(tealHtml, /Coach Teal/);
+
+      // Identical HTML tag hierarchy & kit order
+      assert.equal(
+        extractTagSkeleton(amberHtml),
+        extractTagSkeleton(tealHtml),
+        "Specialized assistants must render identical DOM skeleton from the locked kit.",
+      );
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as Record<string, unknown>).window;
+      } else {
+        (globalThis as Record<string, unknown>).window = prevWindow;
+      }
+    }
+  });
+
+  it("falls back greeting cleanly when user name is missing", async () => {
+    const { LockedAgentScreen } = await loadLockedAgentScreenForTest();
+
+    const html = renderToStaticMarkup(
+      React.createElement(LockedAgentScreen, {
+        userName: null,
+        agent: {
+          id: "translator",
+          name: "Bhasha Buddy",
+          tagline: "Live bilingual interpreter",
+          accent: "#e11d48",
+          gradient: ["#e11d48", "#fb7185"],
+          orb: "radial-gradient(circle, #fda4af, #e11d48)",
+          languages: ["en", "hi"],
+          greeting: "I'm Bhasha Buddy. Which language should we translate?",
+          suggestions: ["Translate to Hindi", "Speak in Marathi", "Keep it natural"],
+        },
+      }),
+    );
+
+    assert.match(html, /Hi there, how are you\?/);
+    assert.match(html, /I&#x27;m Bhasha Buddy\. Which language should we translate\?/);
+    assert.match(html, /Hear it/);
+  });
+
+  it("blocks spoken autoplay until user taps in the app", () => {
+    resetAutoplayGateForTest();
+    assert.equal(hasUserTapped(), false);
+    markUserTapped();
+    assert.equal(hasUserTapped(), true);
+  });
+
+  it("allows per-agent custom mic UI, animated micVariant, and custom VoiceService", async () => {
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).window = {
+      SpeechRecognition: class {},
+      location: { protocol: "https:", hostname: "localhost" },
+      addEventListener: () => {},
+    };
+
+    const { LockedAgentScreen, registerAgentMic, unregisterAgentMic } =
+      await loadLockedAgentScreenForTest();
+
+    const CustomChefMic = (props: Record<string, unknown>) =>
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          "data-kit": "custom-chef-mic",
+          "data-state": String(props.state ?? "idle"),
+        },
+        "Custom Chef Mic",
+      );
+
+    registerAgentMic("custom_chef", CustomChefMic);
+
+    const customServiceStub = new BrowserVoiceService({
+      createRecognition: null,
+      speechSynthesis: null,
+    });
+    registerAgentVoiceService("custom_chef", () => customServiceStub);
+
+    try {
+      const customHtml = renderToStaticMarkup(
+        React.createElement(LockedAgentScreen, {
+          userName: "Alreya",
+          agent: {
+            id: "custom_chef",
+            name: "Chef Bot",
+            tagline: "Kitchen helper",
+            accent: "#b45309",
+            gradient: ["#b45309", "#d97706"],
+            orb: "radial-gradient(circle, #fde68a, #b45309)",
+            languages: ["en"],
+            greeting: "I'm Chef Bot.",
+            suggestions: ["Quick pasta", "Soup idea", "Timer tips"],
+            voice: { rate: 1.05, pitch: 1.2, preferredVoice: "Aria", micVariant: "custom" },
+          },
+        }),
+      );
+
+      assert.match(customHtml, /data-kit="custom-chef-mic"/);
+      assert.match(customHtml, /Custom Chef Mic/);
+
+      const waveformHtml = renderToStaticMarkup(
+        React.createElement(LockedAgentScreen, {
+          userName: "Alreya",
+          agent: {
+            id: "wave_agent",
+            name: "Wave Guide",
+            tagline: "Waveform mic test",
+            accent: "#0f766e",
+            gradient: ["#0f766e", "#14b8a6"],
+            orb: "radial-gradient(circle, #99f6e4, #0f766e)",
+            languages: ["en"],
+            greeting: "I'm Wave Guide.",
+            suggestions: ["One", "Two", "Three"],
+            voice: { micVariant: "waveform" },
+          },
+        }),
+      );
+      assert.match(waveformHtml, /data-kit="voice-mic"[^>]*data-variant="waveform"/);
+
+      assert.equal(getVoiceServiceForAgent("custom_chef"), customServiceStub);
+      assert.notEqual(getVoiceServiceForAgent("wave_agent"), customServiceStub);
+
+      const spokenUtterances: Array<{ voice: { name: string } | null; pitch?: number; rate: number }> = [];
+      const customSynth = new BrowserVoiceService({
+        speechSynthesis: {
+          getVoices: () => [
+            { name: "Microsoft Heera", lang: "en-IN", default: true },
+            { name: "Microsoft Aria Online (Natural)", lang: "en-IN" },
+          ],
+          speak: (u) => {
+            spokenUtterances.push({
+              voice: u.voice as { name: string } | null,
+              pitch: u.pitch,
+              rate: u.rate,
+            });
+            u.onstart?.();
+            u.onend?.();
+          },
+          cancel: () => {},
+        },
+      });
+      customSynth.speak("Hello!", "en", undefined, {
+        rate: 1.05,
+        pitch: 1.25,
+        preferredVoice: "Heera",
+      });
+      assert.equal(spokenUtterances.length, 1);
+      assert.equal(spokenUtterances[0]?.voice?.name, "Microsoft Heera");
+      assert.equal(spokenUtterances[0]?.pitch, 1.25);
+      assert.equal(spokenUtterances[0]?.rate, 1.05);
+    } finally {
+      unregisterAgentMic("custom_chef");
+      unregisterAgentVoiceService("custom_chef");
+      if (prevWindow === undefined) {
+        delete (globalThis as Record<string, unknown>).window;
+      } else {
+        (globalThis as Record<string, unknown>).window = prevWindow;
+      }
+    }
+  });
+});

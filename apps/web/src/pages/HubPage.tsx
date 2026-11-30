@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AgentChatView } from "../components/AgentChatView";
+import { LockedAgentScreen } from "../agent-kit";
 import { BrandLogo } from "../components/BrandLogo";
 import { HomeHubView } from "../components/HomeHubView";
 import { HomeWaveBackdrop } from "../components/HomeWaveBackdrop";
@@ -291,7 +291,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                   onSelectAgent={handleSelectAgent}
                 />
               ) : (
-                <AgentChatView agent={selectedAgent} />
+                <LockedAgentScreen agent={selectedAgent} userName={user?.name} />
               )}
             </div>
           </main>

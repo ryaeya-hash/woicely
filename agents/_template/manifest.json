@@ -1,0 +1,24 @@
+{
+  "id": "your_agent_id",
+  "name": "Your Assistant",
+  "tagline": "One short sentence explaining what this voice assistant helps with",
+  "accent": "#0f766e",
+  "gradient": ["#0f766e", "#14b8a6"],
+  "orb": "radial-gradient(circle at 35% 35%, #99f6e4, #0f766e 70%, #134e4a)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en"],
+  "tools": [],
+  "mode": "chat",
+  "greeting": "I'm Your Assistant. What would you like help with today?",
+  "suggestions": [
+    "Tell me what you can help with",
+    "Help me get started step by step",
+    "Give me a quick example"
+  ],
+  "voice": {
+    "rate": 1.16,
+    "pitch": 1.0,
+    "preferredVoice": null,
+    "micVariant": "default"
+  }
+}

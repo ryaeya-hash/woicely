@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAgentChat } from "../hooks/useAgentChat";
 import { useAgentVoice } from "../hooks/useAgentVoice";
 import type { AgentSummary } from "../lib/auth";
+import { hasUserTapped, markUserTapped } from "../voice";
+import { AgentDataSlot, hasAgentDataPanel } from "./AgentDataSlot";
 import {
   ChatMessageBubbles,
   ConversationListPanel,
@@ -13,16 +15,30 @@ import { Orb, type OrbState } from "./Orb";
 
 interface AgentChatViewProps {
   agent: AgentSummary;
+  userName?: string | null;
+}
+
+export function extractFirstName(fullName?: string | null): string | null {
+  const trimmed = fullName?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const [first] = trimmed.split(/\s+/);
+  return first || null;
 }
 
 /**
- * Interactive chat workspace for a specialized agent at /app/agents/:id.
+ * Single locked, voice-first screen rendered for every assistant at /app/agents/:id.
+ * Layout, orb, mic, greeting structure, and controls stay identical across assistants;
+ * only theme colours and manifest copy change.
  */
-export function AgentChatView({ agent }: AgentChatViewProps) {
+export function AgentChatView({ agent, userName }: AgentChatViewProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"chat" | "data">("chat");
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const spokenGreetingKeyRef = useRef<string | null>(null);
   const speakReplyRef = useRef<(text: string) => void>(() => {});
   const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
     () => {},
@@ -67,6 +83,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
   const voice = useAgentVoice({
     agentId: agent.id,
     manifestLanguages: agent.languages,
+    voiceConfig: agent.voice,
     isStreaming,
     hasPendingConfirmation,
     onInterimTranscript: (text) => setInputText(text),
@@ -79,15 +96,56 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
   speakReplyRef.current = voice.speakReply;
   speakStreamRef.current = voice.speakStreamSentence;
 
+  const firstName = extractFirstName(userName);
+  const personalGreeting = firstName
+    ? `Hi ${firstName}, how are you?`
+    : "Hi there, how are you?";
+  const fullSpokenGreeting = `${personalGreeting} ${agent.greeting}`;
+  const showDataTab = hasAgentDataPanel(agent.id);
+
   useEffect(() => {
     setHistoryOpen(false);
     setMemoryOpen(false);
+    setActiveTab("chat");
     setInputText("");
+    spokenGreetingKeyRef.current = null;
   }, [agent.id]);
+
+  useEffect(() => {
+    if (
+      loadingMessages ||
+      messages.length > 0 ||
+      pendingActions.length > 0 ||
+      voice.isMuted ||
+      !hasUserTapped()
+    ) {
+      return;
+    }
+    const greetingKey = `${agent.id}:${activeConversationId ?? "new"}`;
+    if (spokenGreetingKeyRef.current === greetingKey) {
+      return;
+    }
+    spokenGreetingKeyRef.current = greetingKey;
+    speakReplyRef.current(fullSpokenGreeting);
+  }, [
+    activeConversationId,
+    agent.id,
+    fullSpokenGreeting,
+    loadingMessages,
+    messages.length,
+    pendingActions.length,
+    voice.isMuted,
+  ]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, pendingActions, isStreaming]);
+
+  function handleHearGreeting() {
+    markUserTapped();
+    voice.interruptSpeech();
+    voice.speakReply(fullSpokenGreeting);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +167,11 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
         : "idle";
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div
+      data-kit="locked-agent-screen"
+      data-agent-id={agent.id}
+      className="flex flex-1 flex-col gap-6"
+    >
       {/* Agent Mesh Header */}
       <section className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-7 sm:px-9">
         <div
@@ -234,30 +296,114 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
         )}
       </section>
 
-      {/* Chat Messages Container */}
+      {/* Chat Messages / Fixed Data Slot Container */}
       <section
         className="theme-transition flex min-h-[440px] flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-5 backdrop-blur-xl sm:p-8"
         style={{
           borderColor: "color-mix(in srgb, var(--accent) 24%, var(--border))",
         }}
       >
+        {showDataTab && (
+          <div className="mb-4 flex items-center gap-2 border-b border-[var(--border)] pb-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab("chat")}
+              className={`theme-transition cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+                activeTab === "chat"
+                  ? "text-white"
+                  : "text-[var(--text-muted)] hover:text-[var(--text)]"
+              }`}
+              style={
+                activeTab === "chat"
+                  ? {
+                      background:
+                        "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                    }
+                  : undefined
+              }
+            >
+              Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("data")}
+              className={`theme-transition cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+                activeTab === "data"
+                  ? "text-white"
+                  : "text-[var(--text-muted)] hover:text-[var(--text)]"
+              }`}
+              style={
+                activeTab === "data"
+                  ? {
+                      background:
+                        "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                    }
+                  : undefined
+              }
+            >
+              Data
+            </button>
+          </div>
+        )}
+
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
-          {loadingMessages ? (
+          {showDataTab && activeTab === "data" ? (
+            <AgentDataSlot agentId={agent.id} agentName={agent.name} />
+          ) : loadingMessages ? (
             <div className="flex h-52 items-center justify-center text-base text-[var(--text-muted)]">
               Loading conversation...
             </div>
           ) : messages.length === 0 && pendingActions.length === 0 ? (
             <div className="flex min-h-[280px] flex-col items-center justify-center px-2 py-8 text-center">
-              <p className="font-display max-w-lg text-2xl font-bold text-[var(--text)] sm:text-3xl">
-                {agent.greeting}
+              <p
+                data-kit="agent-personal-greeting"
+                className="font-display max-w-xl text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl"
+              >
+                {personalGreeting}
               </p>
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                <p
+                  data-kit="agent-greeting"
+                  className="max-w-lg text-base text-[var(--text-muted)] sm:text-lg"
+                >
+                  {agent.greeting}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleHearGreeting}
+                  aria-label="Hear greeting"
+                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-3.5 w-3.5"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                  <span>Hear it</span>
+                </button>
+              </div>
+
               <div className="mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-3">
                 {agent.suggestions.slice(0, 3).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
                     disabled={isStreaming}
-                    onClick={() => void sendMessage(suggestion)}
+                    onClick={() => {
+                      markUserTapped();
+                      voice.interruptSpeech();
+                      void sendMessage(suggestion);
+                    }}
                     className="theme-transition min-h-12 cursor-pointer rounded-full border px-5 py-2.5 text-sm font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40 sm:text-base"
                     style={{
                       borderColor:
@@ -313,6 +459,8 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
         )}
 
         <ChatVoiceComposer
+          agentId={agent.id}
+          micVariant={agent.voice?.micVariant}
           inputText={inputText}
           onInputChange={setInputText}
           onSubmit={handleSubmit}

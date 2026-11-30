@@ -54,6 +54,10 @@ export interface VoiceSpeakOptions {
   append?: boolean;
   /** Playback rate multiplier (default 1.16 for snappy conversational cadence). */
   rate?: number;
+  /** Playback pitch multiplier (0.5 to 2.0, default 1.0). */
+  pitch?: number;
+  /** Preferred browser TTS voice name substring (case-insensitive). */
+  preferredVoice?: string | null;
 }
 
 export interface VoiceService {

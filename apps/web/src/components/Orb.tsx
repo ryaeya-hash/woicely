@@ -113,6 +113,8 @@ export function Orb({
 
   return (
     <div
+      data-kit="orb"
+      data-state={state}
       className={`relative inline-flex shrink-0 items-center justify-center ${SIZE_CLASSES[size]} ${className}`}
       aria-label={`Assistant orb (${state})`}
     >
