@@ -77,7 +77,7 @@ def clean_diagram_specs(raw_diagrams: object) -> list[dict]:
     if not isinstance(raw_diagrams, list):
         return []
     cleaned: list[dict] = []
-    for raw in raw_diagrams[:2]:
+    for raw in raw_diagrams[:5]:
         try:
             diagram = DiagramSpec.model_validate(raw)
         except (ValueError, TypeError):
@@ -128,14 +128,47 @@ def organise_locally(text: str, mode: str) -> dict:
               "photosynthesis": "Photosynthesis", "stack_queue": "Stack and Queue", "osi_model": "OSI Model"}
     concepts = [{"name": labels[kind], "kind": kind} for kind, terms in concept_map.items()
                 if any(term in lower for term in terms)]
+    diagrams = []
     if mode == "summary":
         content = "## Summary\n\n" + "\n".join(f"- {point}" for point in summary_points)
     elif mode == "key_points":
         content = "**Key points**\n\n" + "\n".join(f"- {point}" for point in key_points)
     else:
-        content = "## Notes\n\n" + "\n".join(f"- {point}" for point in key_points)
+        grouped: dict[str, list[str]] = {}
+        for point in key_points:
+            matching_concepts = [labels[kind] for kind, terms in concept_map.items()
+                                 if any(term in point.casefold() for term in terms)]
+            subject = re.match(
+                r"^((?:the |a |an )?[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2})\s+"
+                r"(?:is|are|was|were|means|refers to|consists of|has|have|uses|causes|contains|includes|produces|requires)\b",
+                point,
+                flags=re.IGNORECASE,
+            )
+            heading = matching_concepts[0] if matching_concepts else (subject.group(1).strip().title() if subject else "Other ideas")
+            grouped.setdefault(heading, []).append(point)
+
+        def mark_terms(point: str) -> str:
+            terms = {term for values in concept_map.values() for term in values}
+            terms.update(heading for heading in grouped if heading != "Other ideas")
+            terms = sorted(terms, key=len, reverse=True)
+            for term in terms:
+                point = re.sub(rf"(?i)\b({re.escape(term)})\b", r"**\1**", point)
+            return point
+
+        sections = []
+        for heading, points in grouped.items():
+            sections.append(f"### {heading}\n\n" + "\n".join(f"- {mark_terms(point)}" for point in points))
+            selected = points[:4]
+            nodes = [{"id": "topic", "label": heading, "x": 50, "y": 12}]
+            for index, point in enumerate(selected):
+                node_id = f"point-{index + 1}"
+                nodes.append({"id": node_id, "label": point[:80], "x": [14, 38, 62, 86][index], "y": 78})
+            diagrams.append({"kind": "general", "label": f"{heading} · concept map", "nodes": nodes,
+                             "edges": [{"from": "topic", "to": f"point-{index + 1}", "label": "includes"}
+                                       for index in range(len(selected))]})
+        content = "## Notes\n\n" + "\n\n".join(sections)
     return {"title": title, "content": content, "summary": summary, "key_points": key_points,
-            "concepts": concepts, "engine": "local"}
+            "concepts": concepts, "diagrams": diagrams, "engine": "local"}
 
 
 @router.get("/notes")
@@ -185,7 +218,7 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
         return organise_locally(payload.text, payload.mode)
     try:
         raw = "".join(llm_client.stream_chat_reply(
-            f"{intent} Preserve the source meaning and never invent facts; mark unclear source wording as unclear instead of guessing. For the organise mode, include every distinct source point in content and key_points, and leave summary empty. For summary mode, summarize the supplied material in one or two concise sentences and a few bullets. Return JSON only with title, content (editable Markdown), summary, key_points (strings covering the relevant source points), concepts as [{{name, kind}}], and diagrams as an array of at most 2 structured diagram objects. Only suggest a diagram when a concept in the source benefits from a visual. Each diagram must be {{title, kind, nodes, edges}}. Nodes are {{id, label, x, y}} where x and y are numeric positions from 0 to 100; edges are {{from, to, label}} and must connect existing node ids. Use clear, accurate labels, show direction with edges, arrange a readable flow or relationship graph, and never return SVG/HTML/code. Keep diagrams editable as data. Valid concept kinds include transformer, binary_search, heart, photosynthesis, stack_queue, osi_model, and general.",
+            f"{intent} Preserve the source meaning and never invent facts; mark unclear source wording as unclear instead of guessing. In organise mode, structure content with ## topic headings and ### subtopic headings when useful, then use a separate bullet for each distinct point. Bold important terms with **term**. Include all distinct source points in content and key_points and leave summary empty. In summary mode, summarize the supplied notes in one or two concise sentences and a few bullets. Return JSON only with title, content (editable Markdown), summary, key_points (strings covering all relevant source points), concepts as [{{name, kind}}] for every meaningful topic, and diagrams as up to 5 structured diagram objects. Suggest separate diagrams for the major source topics that benefit from visuals. Each diagram must be {{title, kind, nodes, edges}}. Nodes are {{id, label, x, y}} where x and y are numeric positions from 0 to 100; edges are {{from, to, label}} and must connect existing node ids. Use clear, accurate labels, show direction with edges, arrange a readable flow or relationship graph, and never return SVG/HTML/code. Keep diagrams editable as data. Use known kinds where relevant (transformer, binary_search, heart, photosynthesis, stack_queue, osi_model); otherwise use kind general.",
             [], payload.text,
         )).strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
