@@ -97,9 +97,9 @@ const GREETING_TEMPLATES: Record<LocalTimeContext["period"], string[]> = {
 };
 
 const POSSIBILITY_LINES: string[] = [
-  "Get instant answers, save personal notes with one tap, brainstorm ideas, or switch into structured voice notes, live translation, and shop udhaar.",
-  "Ask everyday questions, recall saved notes, practice explanations, or hand off tasks to a specialized assistant below.",
-  "Brainstorm, summarize, save reminders, translate languages, or manage shop billing — everything starts from one hub.",
+  "Get instant answers, save personal notes with one tap, translate languages with Fluencia, or check in with Nesta.",
+  "Ask everyday questions, recall saved notes, practice explanations, or hand off tasks to Fluencia or Nesta.",
+  "Brainstorm, summarize, save reminders, translate languages, or stay connected — everything starts from one hub.",
 ];
 
 export function pickDynamicHomeCopy(

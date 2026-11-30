@@ -17,6 +17,14 @@ import {
   cleanTextForSpeech,
   splitIntoSentenceChunks,
 } from "../src/voice/textCleanup.ts";
+import {
+  containsKannada,
+  parseTranslatorOutput,
+  translateOffline,
+  translateWithoutGeminiApi,
+  transliterateDevanagari,
+  transliterateKannada,
+} from "../src/voice/kannadaSpeech.ts";
 
 class FakeSpeechRecognition implements SpeechRecognitionLike {
   lang = "";
@@ -151,11 +159,13 @@ test("textCleanup strips markdown, links, code blocks, and emojis before TTS", (
   assert.ok(chunks.length >= 2);
 });
 
-test("language mapping covers en, hinglish, hi, mr and manifest defaults", () => {
+test("language mapping covers en, hinglish, hi, mr, kn and manifest defaults", () => {
   assert.equal(resolveVoiceLocale("en"), "en-IN");
   assert.equal(resolveVoiceLocale("hinglish"), "en-IN");
   assert.equal(resolveVoiceLocale("hi"), "hi-IN");
   assert.equal(resolveVoiceLocale("mr"), "mr-IN");
+  assert.equal(resolveVoiceLocale("kn"), "kn-IN");
+  assert.equal(getDefaultVoiceLang(["kn", "en"]), "kn");
   assert.equal(getDefaultVoiceLang(["hi", "en"]), "hi");
   assert.equal(getDefaultVoiceLang(["mr"]), "mr");
   assert.equal(getDefaultVoiceLang(undefined), "en");
@@ -374,6 +384,12 @@ test("rankVoiceQuality prefers Neural/Google/Online voices over legacy Windows S
     rankVoiceQuality(ranked[0], "en-IN") >
       rankVoiceQuality({ name: "Microsoft Ravi - English (India)", lang: "en-IN" }, "en-IN"),
   );
+  assert.ok(
+    rankVoiceQuality(
+      { name: "Microsoft Sapna Online (Natural) - Kannada (India)", lang: "kn-IN", localService: false },
+      "kn-IN",
+    ) > 150,
+  );
 });
 
 test("BrowserVoiceService reports missing voice for Marathi without throwing and maps permission denied", () => {
@@ -586,4 +602,57 @@ test("BrowserVoiceService streams incremental sentences without cancelling activ
   activeRec!.onend?.();
   assert.deepEqual(finals, ["how do I delete a screenshot"]);
   assert.equal(listenEnded, 1);
+});
+
+test("Kannada offline phrasebook translates cleanly without API and BrowserVoiceService speaks Kannada phonetically without kn-IN voice", async () => {
+  assert.equal(containsKannada("ನಮಸ್ಕಾರ"), true);
+  assert.equal(containsKannada("Hello"), false);
+
+  const phonetic = transliterateKannada("ನಮಸ್ಕಾರ");
+  assert.equal(phonetic, "namaskaara");
+  assert.equal(transliterateDevanagari("नमस्ते"), "namaste");
+
+  const offline = translateOffline("Hello, how are you?", "en", "kn");
+  assert.ok(offline);
+  assert.equal(offline.translated, "ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ?");
+  assert.equal(offline.pronunciation, "namaskaara, neevu hegiddiri?");
+  assert.equal(
+    offline.formattedReply,
+    "ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ?\nPronunciation: namaskaara, neevu hegiddiri?",
+  );
+
+  const zeroApiResult = await translateWithoutGeminiApi("Hi, how are you?", "en", "kn");
+  assert.equal(zeroApiResult.translated, "ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ?");
+  assert.equal(zeroApiResult.pronunciation, "namaskaara, neevu hegiddiri?");
+
+  const strippedLegacy = parseTranslatorOutput(
+    "In Kannada, you can say: ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ? You can pronounce it as Namaskara, neevu hegiddira. Would you like to translate anything else?",
+  );
+  assert.equal(strippedLegacy.translation, "ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ?");
+  assert.equal(strippedLegacy.pronunciation, "Namaskara, neevu hegiddira");
+
+  const parsed = parseTranslatorOutput(
+    "You can say: ಧನ್ಯವಾದಗಳು\nPronunciation: dhanyavaadagalu",
+  );
+  assert.equal(parsed.translation, "ಧನ್ಯವಾದಗಳು");
+  assert.equal(parsed.pronunciation, "dhanyavaadagalu");
+
+  // FakeSpeechSynthesis only has en-IN and hi-IN (no kn-IN voice installed).
+  // BrowserVoiceService must transliterate Kannada and speak via en-IN instead of staying silent.
+  const synth = new FakeSpeechSynthesis();
+  const service = new BrowserVoiceService({
+    createRecognition: null,
+    speechSynthesis: synth,
+  });
+
+  let noVoiceFired = false;
+  service.speak("ನಮಸ್ಕಾರ", "kn", {
+    onNoVoice: () => {
+      noVoiceFired = true;
+    },
+  });
+  assert.equal(noVoiceFired, false);
+  assert.equal(synth.spokenUtterances.length, 1);
+  assert.equal(synth.spokenUtterances[0].text, "namaskaara");
+  assert.equal(synth.spokenUtterances[0].lang, "en-IN");
 });

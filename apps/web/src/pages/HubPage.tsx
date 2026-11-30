@@ -21,6 +21,10 @@ import {
   type AgentSummary,
 } from "../lib/auth";
 import { getDefaultAgentId } from "../lib/defaultAgent";
+import type {
+  PendingAgentHandoff,
+  VoiceCommandAction,
+} from "../lib/voiceCommandRouter";
 
 type ConnectionState =
   | { kind: "loading" }
@@ -33,12 +37,14 @@ interface HubPageProps {
 
 export function HubPage({ section = "hub" }: HubPageProps) {
   const { user, logout } = useAuth();
-  const { setAgentTheme } = useTheme();
+  const { colorMode, toggleColorMode, setAgentTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const { agentId } = useParams<{ agentId?: string }>();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingHandoff, setPendingHandoff] =
+    useState<PendingAgentHandoff | null>(null);
   const [connection, setConnection] = useState<ConnectionState>({
     kind: "loading",
   });
@@ -156,6 +162,44 @@ export function HubPage({ section = "hub" }: HubPageProps) {
 
   function handleSelectAgent(id: string) {
     navigate(`/app/agents/${id}`);
+  }
+
+  function handleVoiceCommand(action: VoiceCommandAction) {
+    if (action.type === "set_theme") {
+      if (action.mode !== colorMode) {
+        toggleColorMode();
+      }
+      return;
+    }
+    if (action.type === "open_home") {
+      setPendingHandoff(null);
+      handleSelectHome();
+      return;
+    }
+    if (action.type === "open_agent") {
+      const targetExists = agents.some((item) => item.id === action.agentId);
+      if (!targetExists && action.agentId !== "translator" && action.agentId !== "nesta") {
+        return;
+      }
+      if (
+        action.forwardText ||
+        action.sourceLang ||
+        action.targetLang ||
+        action.customTargetName
+      ) {
+        setPendingHandoff({
+          targetAgentId: action.agentId,
+          sourceLang: action.sourceLang,
+          targetLang: action.targetLang,
+          customTargetName: action.customTargetName,
+          forwardText: action.forwardText,
+          issuedAt: Date.now(),
+        });
+      } else {
+        setPendingHandoff(null);
+      }
+      handleSelectAgent(action.agentId);
+    }
   }
 
   function handleSelectSettings() {
@@ -312,9 +356,20 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                   agentsError={agentsError}
                   missingAgentId={agentId && agentId !== "echo" ? agentId : undefined}
                   onSelectAgent={handleSelectAgent}
+                  onVoiceCommand={handleVoiceCommand}
                 />
               ) : (
-                <LockedAgentScreen agent={selectedAgent} userName={user?.name} />
+                <LockedAgentScreen
+                  agent={selectedAgent}
+                  userName={user?.name}
+                  onVoiceCommand={handleVoiceCommand}
+                  pendingHandoff={
+                    pendingHandoff?.targetAgentId === selectedAgent.id
+                      ? pendingHandoff
+                      : null
+                  }
+                  onConsumeHandoff={() => setPendingHandoff(null)}
+                />
               )}
             </div>
           </main>

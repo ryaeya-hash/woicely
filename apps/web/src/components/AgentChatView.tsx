@@ -2,7 +2,20 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAgentChat } from "../hooks/useAgentChat";
 import { useAgentVoice } from "../hooks/useAgentVoice";
 import type { AgentSummary } from "../lib/auth";
-import { hasUserTapped, markUserTapped } from "../voice";
+import { nextGreetingSeed, pickAgentGreeting } from "../lib/agentGreetings";
+import {
+  parseGlobalVoiceCommand,
+  type PendingAgentHandoff,
+  type VoiceCommandAction,
+} from "../lib/voiceCommandRouter";
+import {
+  hasUserTapped,
+  markUserTapped,
+  parseTranslatorOutput,
+  stripTranslationCommandWrappers,
+  translateWithoutGeminiApi,
+  type VoiceLangCode,
+} from "../voice";
 import { AgentDataSlot, hasAgentDataPanel } from "./AgentDataSlot";
 import {
   ChatMessageBubbles,
@@ -10,6 +23,7 @@ import {
 } from "./ChatMessageList";
 import { ChatVoiceComposer } from "./ChatVoiceComposer";
 import { ConfirmActionCard } from "./ConfirmActionCard";
+import { FluenciaTranslatorBar } from "./FluenciaTranslatorBar";
 import { MemoryPanel } from "./MemoryPanel";
 import { NestaCarePanel } from "./NestaCarePanel";
 import { getNestaCopy } from "./nestaI18n";
@@ -18,6 +32,9 @@ import { Orb, type OrbState } from "./Orb";
 interface AgentChatViewProps {
   agent: AgentSummary;
   userName?: string | null;
+  onVoiceCommand?: (action: VoiceCommandAction) => void;
+  pendingHandoff?: PendingAgentHandoff | null;
+  onConsumeHandoff?: () => void;
 }
 
 export function extractFirstName(fullName?: string | null): string | null {
@@ -34,17 +51,50 @@ export function extractFirstName(fullName?: string | null): string | null {
  * Layout, orb, mic, greeting structure, and controls stay identical across assistants;
  * only theme colours and manifest copy change.
  */
-export function AgentChatView({ agent, userName }: AgentChatViewProps) {
+export function AgentChatView({
+  agent,
+  userName,
+  onVoiceCommand,
+  pendingHandoff,
+  onConsumeHandoff,
+}: AgentChatViewProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"chat" | "data">("chat");
   const [inputText, setInputText] = useState("");
+  const [greetingSeed, setGreetingSeed] = useState(() =>
+    nextGreetingSeed(agent.id),
+  );
+  const [translatorSourceLang, setTranslatorSourceLang] =
+    useState<VoiceLangCode>("en");
+  const [translatorTargetLang, setTranslatorTargetLang] =
+    useState<VoiceLangCode>("kn");
+  const [customTargetLang, setCustomTargetLang] = useState("");
+  const [isTranslatingLocal, setIsTranslatingLocal] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const spokenGreetingKeyRef = useRef<string | null>(null);
-  const speakReplyRef = useRef<(text: string) => void>(() => {});
+  const consumedHandoffRef = useRef<number | null>(null);
+  const translatorTargetLangRef = useRef<VoiceLangCode>(translatorTargetLang);
+  translatorTargetLangRef.current = translatorTargetLang;
+  const customTargetLangRef = useRef(customTargetLang);
+  customTargetLangRef.current = customTargetLang;
+  const speakReplyRef = useRef<(text: string, overrideLang?: string) => void>(
+    () => {},
+  );
   const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
     () => {},
   );
+  const sendTranslatedRef = useRef<(rawText: string) => void>(() => {});
+  const runTranslatorRef = useRef<
+    (
+      phrase: string,
+      srcLang: VoiceLangCode,
+      tgtLang: VoiceLangCode,
+      customTarget: string,
+    ) => void
+  >(() => {});
+
+  const isTranslator = agent.id === "translator";
 
   const {
     conversations,
@@ -65,15 +115,31 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
     startNewChat,
     removeConversation,
     sendMessage,
+    appendLocalTurn,
     stopStreaming,
     confirmPendingAction,
     cancelPendingAction,
   } = useAgentChat({
     agentId: agent.id,
-    autoLoadLatest: true,
-    onAssistantReply: (text) => speakReplyRef.current(text),
-    onAssistantSentence: (sentence, isFirst) =>
-      speakStreamRef.current(sentence, isFirst),
+    autoLoadLatest: !isTranslator,
+    onAssistantReply: (text) => {
+      if (isTranslator) {
+        const parsed = parseTranslatorOutput(text);
+        const langForVoice = customTargetLangRef.current.trim()
+          ? "en"
+          : translatorTargetLangRef.current;
+        speakReplyRef.current(parsed.translation, langForVoice);
+        return;
+      }
+      speakReplyRef.current(text);
+    },
+    onAssistantSentence: (sentence, isFirst) => {
+      if (isTranslator) {
+        // Speak the full parsed translation line cleanly once finished.
+        return;
+      }
+      speakStreamRef.current(sentence, isFirst);
+    },
     onPendingActionProposed: () =>
       speakReplyRef.current("Please check the card and tap Confirm."),
   });
@@ -86,26 +152,110 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
     agentId: agent.id,
     manifestLanguages: agent.languages,
     voiceConfig: agent.voice,
+    replyVoiceLang: isTranslator
+      ? customTargetLang.trim()
+        ? "en"
+        : translatorTargetLang
+      : undefined,
     isStreaming,
     hasPendingConfirmation,
     onInterimTranscript: (text) => setInputText(text),
     onFinalTranscript: (text) => {
       setInputText("");
-      void sendMessage(text);
+      sendTranslatedRef.current(text);
     },
   });
 
   speakReplyRef.current = voice.speakReply;
   speakStreamRef.current = voice.speakStreamSentence;
 
+  runTranslatorRef.current = (
+    phrase: string,
+    srcLang: VoiceLangCode,
+    tgtLang: VoiceLangCode,
+    customTarget: string,
+  ) => {
+    translatorTargetLangRef.current = tgtLang;
+    customTargetLangRef.current = customTarget;
+
+    const cleanDisplay = stripTranslationCommandWrappers(phrase) || phrase;
+    setIsTranslatingLocal(true);
+    void translateWithoutGeminiApi(phrase, srcLang, tgtLang, customTarget)
+      .then((result) => {
+        appendLocalTurn(cleanDisplay, result.formattedReply);
+      })
+      .finally(() => {
+        setIsTranslatingLocal(false);
+      });
+  };
+
+  sendTranslatedRef.current = (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) {
+      return;
+    }
+    const cmd = parseGlobalVoiceCommand(trimmed, agent.id);
+    if (cmd) {
+      if (cmd.type === "set_theme" || cmd.type === "open_home") {
+        if (cmd.spokenConfirmation) {
+          speakReplyRef.current(cmd.spokenConfirmation, "en");
+        }
+        onVoiceCommand?.(cmd);
+        return;
+      }
+      if (cmd.type === "open_agent" && cmd.agentId !== agent.id && onVoiceCommand) {
+        if (cmd.spokenConfirmation && !cmd.forwardText) {
+          speakReplyRef.current(cmd.spokenConfirmation, "en");
+        }
+        onVoiceCommand(cmd);
+        return;
+      }
+      if (cmd.type === "open_agent" && cmd.agentId === "translator" && isTranslator) {
+        const nextSrc = cmd.sourceLang ?? translatorSourceLang;
+        const nextTgt = cmd.targetLang ?? translatorTargetLang;
+        const nextCustom = cmd.customTargetName ?? "";
+        if (cmd.sourceLang) {
+          setTranslatorSourceLang(nextSrc);
+          voice.selectVoiceLang(nextSrc);
+        }
+        if (cmd.targetLang) {
+          setTranslatorTargetLang(nextTgt);
+          setCustomTargetLang("");
+        } else if (cmd.customTargetName) {
+          setCustomTargetLang(nextCustom);
+        }
+        if (cmd.forwardText) {
+          runTranslatorRef.current(cmd.forwardText, nextSrc, nextTgt, nextCustom);
+        }
+        return;
+      }
+    }
+
+    if (!isTranslator) {
+      void sendMessage(trimmed);
+      return;
+    }
+    runTranslatorRef.current(
+      trimmed,
+      translatorSourceLang,
+      translatorTargetLang,
+      customTargetLang,
+    );
+  };
+
   const firstName = extractFirstName(userName);
   const isNesta = agent.id === "nesta";
   const nestaCopy = isNesta ? getNestaCopy(voice.voiceLang) : null;
-  const personalGreeting = nestaCopy
-    ? nestaCopy.personalGreeting(firstName)
-    : firstName
-      ? `Hi ${firstName}, how are you?`
-      : "Hi there, how are you?";
+  const personalGreeting =
+    nestaCopy && voice.voiceLang !== "en"
+      ? nestaCopy.personalGreeting(firstName)
+      : pickAgentGreeting(
+          agent.id,
+          firstName,
+          agent.name,
+          voice.voiceLang,
+          greetingSeed,
+        );
   const displayedTagline = nestaCopy ? nestaCopy.tagline : agent.tagline;
   const displayedGreeting = nestaCopy ? nestaCopy.agentGreeting : agent.greeting;
   const displayedSuggestions = nestaCopy
@@ -123,8 +273,66 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
     setMemoryOpen(false);
     setActiveTab("chat");
     setInputText("");
+    setGreetingSeed(nextGreetingSeed(agent.id));
     spokenGreetingKeyRef.current = null;
   }, [agent.id]);
+
+  useEffect(() => {
+    if (
+      !pendingHandoff ||
+      pendingHandoff.targetAgentId !== agent.id ||
+      loadingMessages ||
+      consumedHandoffRef.current === pendingHandoff.issuedAt
+    ) {
+      return;
+    }
+    consumedHandoffRef.current = pendingHandoff.issuedAt;
+
+    const nextSrc = pendingHandoff.sourceLang ?? translatorSourceLang;
+    const nextTgt = pendingHandoff.targetLang ?? translatorTargetLang;
+    const nextCustom = pendingHandoff.customTargetName ?? "";
+
+    if (isTranslator) {
+      if (pendingHandoff.sourceLang) {
+        setTranslatorSourceLang(nextSrc);
+        voice.selectVoiceLang(nextSrc);
+      }
+      if (pendingHandoff.targetLang) {
+        setTranslatorTargetLang(nextTgt);
+        setCustomTargetLang("");
+      } else if (pendingHandoff.customTargetName) {
+        setCustomTargetLang(nextCustom);
+      }
+    }
+
+    if (pendingHandoff.forwardText) {
+      // Suppress welcome chatter so the requested handoff phrase executes and speaks immediately.
+      spokenGreetingKeyRef.current = `${agent.id}:${activeConversationId ?? "new"}`;
+      if (isTranslator) {
+        runTranslatorRef.current(
+          pendingHandoff.forwardText,
+          nextSrc,
+          nextTgt,
+          nextCustom,
+        );
+      } else {
+        void sendMessage(pendingHandoff.forwardText);
+      }
+    }
+
+    onConsumeHandoff?.();
+  }, [
+    activeConversationId,
+    agent.id,
+    isTranslator,
+    loadingMessages,
+    onConsumeHandoff,
+    pendingHandoff,
+    sendMessage,
+    translatorSourceLang,
+    translatorTargetLang,
+    voice,
+  ]);
 
   useEffect(() => {
     if (loadingMessages || voice.isMuted) {
@@ -137,7 +345,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
     spokenGreetingKeyRef.current = greetingKey;
     const openingSpeech =
       messages.length === 0 ? fullSpokenGreeting : personalGreeting;
-    speakReplyRef.current(openingSpeech);
+    speakReplyRef.current(openingSpeech, voice.voiceLang);
 
     // If the browser hadn't received a user tap yet and blocked unprompted TTS,
     // also trigger once on the very next tap anywhere in the app if not speaking.
@@ -146,7 +354,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
         markUserTapped();
         window.removeEventListener("pointerdown", retryOnFirstGesture, true);
         if (!voice.isSpeaking && !voice.isMuted) {
-          speakReplyRef.current(openingSpeech);
+          speakReplyRef.current(openingSpeech, voice.voiceLang);
         }
       };
       window.addEventListener("pointerdown", retryOnFirstGesture, {
@@ -175,7 +383,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
   function handleHearGreeting() {
     markUserTapped();
     voice.interruptSpeech();
-    voice.speakReply(fullSpokenGreeting);
+    voice.speakReply(fullSpokenGreeting, voice.voiceLang);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -186,7 +394,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
     }
     voice.interruptSpeech();
     setInputText("");
-    void sendMessage(trimmed);
+    sendTranslatedRef.current(trimmed);
   }
 
   const orbState: OrbState = voice.isListening
@@ -364,9 +572,40 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
         />
       )}
 
+      {isTranslator && (
+        <FluenciaTranslatorBar
+          sourceLang={translatorSourceLang}
+          targetLang={translatorTargetLang}
+          customTargetName={customTargetLang}
+          liveText={inputText}
+          isListening={voice.isListening}
+          isStreaming={isStreaming || isTranslatingLocal}
+          messages={messages}
+          onChangeSourceLang={(lang) => {
+            setTranslatorSourceLang(lang);
+            voice.selectVoiceLang(lang);
+          }}
+          onChangeTargetLang={(lang) => setTranslatorTargetLang(lang)}
+          onChangeCustomTargetName={(value) => setCustomTargetLang(value)}
+          onSwapLanguages={() => {
+            if (customTargetLang.trim()) {
+              return;
+            }
+            const prevSrc = translatorSourceLang;
+            const prevTgt = translatorTargetLang;
+            setTranslatorSourceLang(prevTgt);
+            setTranslatorTargetLang(prevSrc);
+            voice.selectVoiceLang(prevTgt);
+          }}
+          onSpeakText={(text, lang) => voice.speakReply(text, lang)}
+        />
+      )}
+
       {/* Chat Messages / Fixed Data Slot Container */}
       <section
-        className="theme-transition flex min-h-[440px] flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-5 backdrop-blur-xl sm:p-8"
+        className={`theme-transition flex flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-5 backdrop-blur-xl sm:p-8 ${
+          isTranslator && messages.length > 0 ? "min-h-0" : "min-h-[440px]"
+        }`}
         style={{
           borderColor: "color-mix(in srgb, var(--accent) 24%, var(--border))",
         }}
@@ -480,7 +719,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                     onClick={() => {
                       markUserTapped();
                       voice.interruptSpeech();
-                      void sendMessage(suggestion);
+                      sendTranslatedRef.current(suggestion);
                     }}
                     className={`theme-transition cursor-pointer rounded-full border px-5 py-2.5 font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40 ${
                       isNesta ? "min-h-14 text-base sm:text-lg" : "min-h-12 text-sm sm:text-base"
@@ -499,12 +738,14 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
             </div>
           ) : (
             <>
-              <ChatMessageBubbles
-                messages={messages}
-                isStreaming={isStreaming}
-                streamingBubbleId={streamingBubbleId}
-                statusMessage={statusMessage}
-              />
+              {!isTranslator && (
+                <ChatMessageBubbles
+                  messages={messages}
+                  isStreaming={isStreaming}
+                  streamingBubbleId={streamingBubbleId}
+                  statusMessage={statusMessage}
+                />
+              )}
               {pendingActions.map((action) => (
                 <ConfirmActionCard
                   key={action.id}

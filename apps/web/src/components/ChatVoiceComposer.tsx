@@ -42,6 +42,8 @@ interface ChatVoiceComposerProps {
   onInterruptSpeech: () => void;
   /** CSS gradient background applied to the Send and Mic buttons (themed via agent variables). */
   accentGradient?: string;
+  /** Always render the live speech/transcript visibility box above the mic (used by Fluencia). */
+  alwaysShowTranscript?: boolean;
 }
 
 /**
@@ -81,6 +83,7 @@ export function ChatVoiceComposer({
   onSelectVoiceRate,
   onInterruptSpeech,
   accentGradient = "linear-gradient(135deg, var(--accent), var(--accent-2))",
+  alwaysShowTranscript = false,
 }: ChatVoiceComposerProps) {
   const [typingOpen, setTypingOpen] = useState(false);
 
@@ -368,9 +371,13 @@ export function ChatVoiceComposer({
       {!showTextBar ? (
         /* Voice-First Primary Control */
         <div data-kit="voice-composer" className="flex flex-col items-center gap-3.5 pt-2">
-          {isListening && inputText.trim() && (
-            <div className="max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 py-3 text-center text-base text-[var(--text)] shadow-sm">
-              &ldquo;{inputText}&rdquo;
+          {(alwaysShowTranscript || (isListening && inputText.trim())) && (
+            <div className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 py-3 text-center text-base text-[var(--text)] shadow-sm">
+              {inputText.trim()
+                ? `"${inputText}"`
+                : isListening
+                  ? "Listening — speak now..."
+                  : "Live speech text appears here as you speak"}
             </div>
           )}
 

@@ -60,6 +60,11 @@ export function useAgentChat({
     (rawText: string) => ctx.sendMessage(agentId, rawText),
     [agentId, ctx],
   );
+  const appendLocalTurn = useCallback(
+    (userText: string, assistantText: string) =>
+      ctx.appendLocalTurn(agentId, userText, assistantText),
+    [agentId, ctx],
+  );
   const stopStreaming = useCallback(
     () => ctx.stopStreaming(agentId),
     [agentId, ctx],
@@ -94,6 +99,7 @@ export function useAgentChat({
     startNewChat,
     removeConversation,
     sendMessage,
+    appendLocalTurn,
     stopStreaming,
     confirmPendingAction,
     cancelPendingAction,
