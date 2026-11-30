@@ -5,7 +5,7 @@ import json
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from agents.notebloom.models import NoteBloomNote
@@ -37,6 +37,28 @@ class OrganiseInput(BaseModel):
     mode: str = "organise"
 
 
+class DiagramNode(BaseModel):
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[a-zA-Z0-9_-]+$")
+    label: str = Field(min_length=1, max_length=100)
+    x: float = Field(ge=0, le=100)
+    y: float = Field(ge=0, le=100)
+
+
+class DiagramEdge(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    source: str = Field(alias="from", min_length=1, max_length=40)
+    target: str = Field(alias="to", min_length=1, max_length=40)
+    label: str | None = Field(default=None, max_length=80)
+
+
+class DiagramSpec(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    kind: str = Field(min_length=1, max_length=64)
+    nodes: list[DiagramNode] = Field(min_length=2, max_length=12)
+    edges: list[DiagramEdge] = Field(default_factory=list, max_length=24)
+
+
 def serialize(note: NoteBloomNote) -> dict:
     return {"id": note.id, "title": note.title, "content": note.content, "transcript": note.transcript,
             "theme": note.theme, "handwriting": note.handwriting, "diagrams": note.diagrams or [],
@@ -48,6 +70,33 @@ def owned_note(db: Session, note_id: int, user_id: int) -> NoteBloomNote:
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note
+
+
+def clean_diagram_specs(raw_diagrams: object) -> list[dict]:
+    """Validate Gemini's diagram graph before it reaches the SVG renderer."""
+    if not isinstance(raw_diagrams, list):
+        return []
+    cleaned: list[dict] = []
+    for raw in raw_diagrams[:2]:
+        try:
+            diagram = DiagramSpec.model_validate(raw)
+        except (ValueError, TypeError):
+            continue
+        node_ids = {node.id for node in diagram.nodes}
+        if len(node_ids) != len(diagram.nodes):
+            continue
+        if any(edge.source not in node_ids or edge.target not in node_ids for edge in diagram.edges):
+            continue
+        cleaned.append({
+            "kind": diagram.kind,
+            "label": diagram.title,
+            "nodes": [node.model_dump() for node in diagram.nodes],
+            "edges": [
+                {"from": edge.source, "to": edge.target, "label": edge.label}
+                for edge in diagram.edges
+            ],
+        })
+    return cleaned
 
 
 def organise_locally(text: str, mode: str) -> dict:
@@ -132,7 +181,7 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
     if payload.mode not in {"organise", "summary", "key_points"}:
         raise HTTPException(status_code=422, detail="Unsupported AI note action.")
     intent = {
-        "organise": "Turn the transcript into a concise study summary, not a verbatim copy. Use one short summary heading and a few bullet points, with short bold subtitles only when helpful. Remove repeated phrases and filler, do not repeat the same idea in multiple sections, and do not put the title in the content body.",
+        "organise": "Turn the transcript into a concise, well-organized study summary, not a verbatim copy. Use a short '## Summary' heading and 3-6 useful bullets. Add a short **bold subtitle** only when it helps group related points. Remove repeated phrases and filler, do not repeat the same idea in multiple sections, and do not put the title in the content body.",
         "summary": "Write a concise summary of the supplied notes as a short heading and a few bullets, not a copy of the transcript.",
         "key_points": "Extract only the most important points as concise bullets. Remove repeated phrases and do not copy the full transcript.",
     }[payload.mode]
@@ -140,12 +189,13 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
         return organise_locally(payload.text, payload.mode)
     try:
         raw = "".join(llm_client.stream_chat_reply(
-            f"{intent} Do not add facts. Return JSON only with title, content (editable Markdown), summary, key_points, and concepts as [{{name, kind}}]. Set kind to transformer, binary_search, heart, photosynthesis, stack_queue, osi_model, or general when relevant. Preserve meaning and mention uncertainty.",
+            f"{intent} Preserve the source meaning and never invent facts; mark unclear source wording as unclear instead of guessing. Return JSON only with title, content (editable Markdown), summary (one or two concise sentences), key_points (3-6 concise strings), concepts as [{{name, kind}}], and diagrams as an array of at most 2 structured diagram objects. Only suggest a diagram when a concept in the source benefits from a visual. Each diagram must be {{title, kind, nodes, edges}}. Nodes are {{id, label, x, y}} where x and y are numeric positions from 0 to 100; edges are {{from, to, label}} and must connect existing node ids. Use clear, accurate labels, show direction with edges, arrange a readable flow or relationship graph, and never return SVG/HTML/code. Keep diagrams editable as data. Valid concept kinds include transformer, binary_search, heart, photosynthesis, stack_queue, osi_model, and general.",
             [], payload.text,
         )).strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
         data = json.loads(raw)
         if not isinstance(data, dict) or not isinstance(data.get("content"), str): raise ValueError("Invalid response")
+        data["diagrams"] = clean_diagram_specs(data.get("diagrams"))
         data["engine"] = "gemini"
         return data
     except (llm_client.LLMClientError, ValueError, TypeError):

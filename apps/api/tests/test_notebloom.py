@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from apps.api.auth import get_current_user, register
 from apps.api.main import create_app
-from apps.api.notebloom import NoteInput, OrganiseInput, create_note, delete_note, list_notes, organise, update_note
+from apps.api.notebloom import NoteInput, OrganiseInput, clean_diagram_specs, create_note, delete_note, list_notes, organise, update_note
 from apps.api.schemas import RegisterRequest
 from core import database
 from core.config import get_settings
@@ -63,10 +63,20 @@ class NoteBloomTests(unittest.TestCase):
             self.assertEqual(delete_note(note["id"], user_id=alice.id, db=db).status_code, 204)
 
     def test_ai_organisation_uses_shared_llm_client(self):
-        with patch("apps.api.notebloom.get_settings", return_value=type("Settings", (), {"gemini_api_key": "configured"})()), patch("apps.api.notebloom.llm_client.stream_chat_reply", return_value=iter(['{"title":"Study","content":"# Study","concepts":[]}'])) as call:
+        response = '{"title":"Study","content":"## Summary\\n\\n- Magnetic flux links two coils.","concepts":[{"name":"Transformer","kind":"transformer"}],"diagrams":[{"title":"Transformer","kind":"transformer","nodes":[{"id":"primary","label":"Primary winding","x":20,"y":50},{"id":"core","label":"Magnetic core","x":50,"y":50},{"id":"secondary","label":"Secondary winding","x":80,"y":50}],"edges":[{"from":"primary","to":"core","label":"flux"},{"from":"core","to":"secondary","label":"flux"}]}]}'
+        with patch("apps.api.notebloom.get_settings", return_value=type("Settings", (), {"gemini_api_key": "configured"})()), patch("apps.api.notebloom.llm_client.stream_chat_reply", return_value=iter([response])) as call:
             result = organise(OrganiseInput(text="raw lecture"), user_id=1)
-        self.assertEqual(result["content"], "# Study")
+        self.assertIn("## Summary", result["content"])
         self.assertEqual(call.call_args.args[-1], "raw lecture")
+        self.assertEqual(len(result["diagrams"]), 1)
+        self.assertEqual(result["diagrams"][0]["nodes"][1]["label"], "Magnetic core")
+
+    def test_invalid_ai_diagram_edges_are_discarded(self):
+        invalid = [{"title": "Bad graph", "kind": "general", "nodes": [
+            {"id": "a", "label": "A", "x": 20, "y": 50},
+            {"id": "b", "label": "B", "x": 80, "y": 50}],
+            "edges": [{"from": "a", "to": "missing"}]}]
+        self.assertEqual(clean_diagram_specs(invalid), [])
 
     def test_local_organizer_works_without_gemini_and_suggests_known_diagrams(self):
         with patch("apps.api.notebloom.get_settings", return_value=type("Settings", (), {"gemini_api_key": ""})()), patch("apps.api.notebloom.llm_client.stream_chat_reply") as call:
