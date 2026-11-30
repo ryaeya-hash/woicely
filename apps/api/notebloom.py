@@ -119,7 +119,7 @@ def organise_locally(text: str, mode: str) -> dict:
     concept_map = {
         "transformer": ("transformer", "primary winding", "secondary winding"),
         "binary_search": ("binary search", "sorted array", "middle element"),
-        "heart": ("human heart", "right atrium", "left ventricle", "aorta"),
+        "heart": ("heart", "cardiac", "atrium", "ventricle", "aorta", "vena cava"),
         "photosynthesis": ("photosynthesis", "chlorophyll", "carbon dioxide"),
         "stack_queue": ("stack", "queue", "lifo", "fifo"),
         "osi_model": ("osi model", "data link", "transport layer", "physical layer"),

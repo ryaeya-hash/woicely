@@ -11,10 +11,24 @@ const themes: { id: Theme; name: string; mark: string }[] = [{ id: "floral", nam
 const hands: { id: Hand; name: string; family: string }[] = [{ id: "cursive", name: "Soft Cursive", family: "Caveat, cursive" }, { id: "clean", name: "Clean Notes", family: "Patrick Hand, cursive" }, { id: "casual", name: "Casual Notes", family: "Kalam, cursive" }, { id: "rounded", name: "Rounded", family: "Nunito, sans-serif" }, { id: "script", name: "Classic Script", family: "'Playfair Display', cursive" }];
 const concepts = [{ id: "transformer", label: "Transformer" }, { id: "binary_search", label: "Binary Search" }, { id: "heart", label: "Human Heart" }, { id: "photosynthesis", label: "Photosynthesis" }, { id: "stack_queue", label: "Stack and Queue" }, { id: "osi_model", label: "OSI Model" }];
 
+const conceptTerms: Record<string, string[]> = {
+  transformer: ["transformer", "primary winding", "secondary winding"],
+  binary_search: ["binary search", "sorted array"],
+  heart: ["heart", "cardiac", "atrium", "ventricle", "aorta", "vena cava"],
+  photosynthesis: ["photosynthesis", "chlorophyll"],
+  stack_queue: ["stack", "queue", "lifo", "fifo"],
+  osi_model: ["osi model", "transport layer", "data link layer"],
+};
+
+function findConcept(text: string) {
+  const source = text.toLocaleLowerCase();
+  return concepts.find((concept) => (conceptTerms[concept.id] ?? [concept.label.toLowerCase()]).some((term) => source.includes(term)));
+}
+
 function diagramForNote(text: string, title: string): Diagram | null {
   const source = text.trim();
   if (!source) return null;
-  const match = concepts.find((concept) => source.toLowerCase().includes(concept.label.toLowerCase()));
+  const match = findConcept(`${title} ${source}`);
   if (match) return { kind: match.id, label: match.label };
   const steps = source.split(/(?<=[.!?])\s+|\n+|\s+(?:and|but|which|then|also)\s+|,\s*/i).map((item) => item.trim()).filter((item) => item.length > 5).slice(0, 6);
   return { kind: "general", label: `${title || "Note"} · key ideas`, steps: steps.length > 1 ? steps : [title || "Main idea", (steps[0] || source).slice(0, 120)] };
@@ -51,7 +65,7 @@ function DiagramView({ kind, label, steps, nodes, edges, onRemove }: { kind: str
     if (row) rows.push(row);
     return rows.slice(0, 3);
   };
-  return <figure className="nb-diagram"><button aria-label={`Remove ${label} diagram`} onClick={onRemove}>×</button><figcaption>{label}</figcaption><svg viewBox={graph ? "0 0 680 420" : `0 0 520 ${Math.max(130, visualSteps.length * 42 + 25)}`} role="img" aria-label={`${label} educational diagram`}>
+  return <figure className="nb-diagram"><button aria-label={`Remove ${label} diagram`} onClick={onRemove}>×</button><figcaption>{label}</figcaption><svg viewBox={graph ? "0 0 680 420" : kind === "heart" ? "0 0 680 390" : `0 0 520 ${Math.max(130, visualSteps.length * 42 + 25)}`} role="img" aria-label={`${label} educational diagram`}>
     <defs><marker id={markerId} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path className="nb-diagram-arrow" d="M0,0 L0,6 L7,3 z" /></marker></defs>
     {graph ? <>
       {(edges ?? []).map((edge, index) => {
@@ -64,7 +78,29 @@ function DiagramView({ kind, label, steps, nodes, edges, onRemove }: { kind: str
         return <g key={`${edge.from}-${edge.to}-${index}`}><line className="nb-diagram-edge" x1={a.x + ux * 62} y1={a.y + uy * 28} x2={b.x - ux * 66} y2={b.y - uy * 30} markerEnd={`url(#${markerId})`} />{edge.label && <text className="nb-diagram-edge-label" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 5} textAnchor="middle">{edge.label}</text>}</g>;
       })}
       {nodes.map((node) => { const center = nodeCenter(node); const rows = wrapLabel(node.label); return <g key={node.id}><rect className="nb-diagram-node" x={center.x - 62} y={center.y - 27} width="124" height="54" rx="12" /><text className="nb-diagram-node-label" x={center.x} y={center.y - ((rows.length - 1) * 7)} textAnchor="middle">{rows.map((row, index) => <tspan key={index} x={center.x} dy={index === 0 ? 0 : 15}>{row}</tspan>)}</text></g>; })}
-    </> : visualSteps.map((line, index) => <g key={`${line}-${index}`} transform={`translate(25 ${14 + index * 42})`}><rect x="0" y="0" width="460" height="32" rx="12" /><text x="230" y="21" textAnchor="middle">{line}</text>{index < visualSteps.length - 1 && <path d="M230 32v8" markerEnd={`url(#${markerId})`} />}</g>)}
+    </> : kind === "heart" ? <g className="nb-heart-diagram">
+      <text className="nb-heart-caption" x="340" y="22" textAnchor="middle">Blood flow through the four chambers</text>
+      <path className="nb-heart-vessel oxygen-poor" d="M219 35v92m0 105v81" />
+      <path className="nb-heart-vessel oxygen-rich" d="M444 184h78m-78 32h78" />
+      <path className="nb-heart-vessel oxygen-rich" d="M353 132V73c0-22 18-38 40-38s40 16 40 38v108" />
+      <path className="nb-heart-outline" d="M330 342c-23-17-173-118-173-205 0-49 36-78 79-78 39 0 67 23 94 58 27-35 55-58 94-58 43 0 79 29 79 78 0 87-150 188-173 205Z" />
+      <path className="nb-heart-septum" d="M330 125v191" />
+      <rect className="nb-heart-chamber oxygen-poor" x="208" y="145" width="104" height="66" rx="26" />
+      <rect className="nb-heart-chamber oxygen-poor" x="208" y="230" width="104" height="77" rx="28" />
+      <rect className="nb-heart-chamber oxygen-rich" x="348" y="145" width="104" height="66" rx="26" />
+      <rect className="nb-heart-chamber oxygen-rich" x="348" y="230" width="104" height="77" rx="28" />
+      <text className="nb-heart-label" x="260" y="174" textAnchor="middle"><tspan x="260">Right</tspan><tspan x="260" dy="16">atrium</tspan></text>
+      <text className="nb-heart-label" x="260" y="262" textAnchor="middle"><tspan x="260">Right</tspan><tspan x="260" dy="16">ventricle</tspan></text>
+      <text className="nb-heart-label" x="400" y="174" textAnchor="middle"><tspan x="400">Left</tspan><tspan x="400" dy="16">atrium</tspan></text>
+      <text className="nb-heart-label" x="400" y="262" textAnchor="middle"><tspan x="400">Left</tspan><tspan x="400" dy="16">ventricle</tspan></text>
+      <path className="nb-heart-flow oxygen-poor-flow" d="M260 211v18m52 18h29m-29 18h29" markerEnd={`url(#${markerId})`} />
+      <path className="nb-heart-flow oxygen-rich-flow" d="M400 211v18m-52 18h-29m29 18h-29" markerEnd={`url(#${markerId})`} />
+      <text className="nb-heart-vessel-label" x="170" y="111" textAnchor="end">Vena cava</text>
+      <text className="nb-heart-vessel-label" x="528" y="174">To lungs</text>
+      <text className="nb-heart-vessel-label" x="480" y="56">Aorta → body</text>
+      <text className="nb-heart-legend oxygen-poor-text" x="175" y="370" textAnchor="middle">Oxygen-poor blood</text>
+      <text className="nb-heart-legend oxygen-rich-text" x="500" y="370" textAnchor="middle">Oxygen-rich blood</text>
+    </g> : visualSteps.map((line, index) => <g key={`${line}-${index}`} transform={`translate(25 ${14 + index * 42})`}><rect x="0" y="0" width="460" height="32" rx="12" /><text x="230" y="21" textAnchor="middle">{line}</text>{index < visualSteps.length - 1 && <path d="M230 32v8" markerEnd={`url(#${markerId})`} />}</g>)}
   </svg></figure>;
 }
 
@@ -90,9 +126,11 @@ export function NoteBloomWorkspace({ userName }: { userName?: string | null }) {
   function newNote() { setNote({ id: 0, title: "Untitled note", content: "", transcript: "", theme: "floral", handwriting: "clean", diagrams: [], updated_at: new Date().toISOString() }); setTranscript(""); setEditingContent(true); }
   function change<K extends keyof Note>(key: K, value: Note[K]) { setNote((n) => n ? { ...n, [key]: value } : n); }
   async function save() { if (!note) return; setBusy(true); setError(""); try { const saved = await api(note.id ? `/notes/${note.id}` : "/notes", { method: note.id ? "PUT" : "POST", body: JSON.stringify({ ...note, transcript }) }); setNote(saved); setTranscript(saved.transcript); await loadNotes(); } catch (e) { setError(e instanceof Error ? e.message : "Could not save note"); } finally { setBusy(false); } }
-  async function organise(mode: "organise" | "summary" | "key_points" = "organise") { if (!transcript.trim() && !note?.content.trim()) { setError("Add or record some text before organising."); return; } setBusy(true); setError(""); try { const sourceText = transcript || note?.content || ""; const result = await api("/organise", { method: "POST", body: JSON.stringify({ text: sourceText, mode }) }); setOrganizerEngine(result.engine === "gemini" ? "gemini" : "local"); const detected = mode === "organise" && Array.isArray(result.concepts) ? result.concepts.find((c: { kind: string }) => concepts.some((known) => known.id === c.kind)) : undefined; const extracted = Array.isArray(result.key_points) ? result.key_points.filter((point: unknown): point is string => typeof point === "string" && point.trim().length > 0).slice(0, 6) : []; const rawSteps = sourceText.split(/(?<=[.!?])\s+|\n+|\s+(?:and|but|which|then|also)\s+|,\s*/i).map((line) => line.trim()).filter((line) => line.length > 5).slice(0, 6); const conceptLabel = detected ? (concepts.find((item) => item.id === detected.kind)?.label ?? "Diagram") : ""; const generalSteps = extracted.length >= 2 ? extracted : rawSteps.length >= 2 ? rawSteps : [result.title || "Main idea", (extracted[0] || rawSteps[0] || sourceText).slice(0, 120)]; const aiDiagram = mode === "organise" && Array.isArray(result.diagrams) ? result.diagrams.find((diagram: Diagram) => Array.isArray(diagram.nodes) && diagram.nodes.length > 1 && Array.isArray(diagram.edges)) : undefined; const newDiagram: Diagram | null = mode !== "organise" ? null : aiDiagram ?? (detected ? { kind: detected.kind, label: conceptLabel } : { kind: "general", label: `${result.title || "Note"} · key ideas`, steps: generalSteps }); setNote((n) => { const base = n ?? { id: 0, title: result.title || "Untitled note", content: "", transcript: "", theme: "floral" as Theme, handwriting: "clean" as Hand, diagrams: [], updated_at: new Date().toISOString() }; const content = mode === "organise" ? result.content : `${base.content.trim()}\n\n## ${mode === "summary" ? "Summary" : "Key points"}\n\n${result.content}`; const diagrams = newDiagram && !base.diagrams.some((d) => d.kind === newDiagram.kind && d.label === newDiagram.label) ? [...base.diagrams, newDiagram] : base.diagrams; return { ...base, title: result.title || base.title, content, transcript: transcript || base.transcript, diagrams }; }); if (mode === "organise") setEditingContent(false); setSuggested(Array.isArray(result.concepts) ? result.concepts.filter((c: { kind: string }) => concepts.some((known) => known.id === c.kind)) : []); } catch (e) { setError(e instanceof Error ? e.message : "AI organisation failed"); } finally { setBusy(false); } }
+  async function organise(mode: "organise" | "summary" | "key_points" = "organise") { if (!transcript.trim() && !note?.content.trim()) { setError("Add or record some text before organising."); return; } setBusy(true); setError(""); try { const sourceText = transcript || note?.content || ""; const result = await api("/organise", { method: "POST", body: JSON.stringify({ text: sourceText, mode }) }); setOrganizerEngine(result.engine === "gemini" ? "gemini" : "local"); const modelConcept = mode === "organise" && Array.isArray(result.concepts) ? result.concepts.find((c: { kind: string }) => concepts.some((known) => known.id === c.kind)) : undefined; const detected = modelConcept ?? (mode === "organise" ? findConcept(sourceText) : undefined); const extracted = Array.isArray(result.key_points) ? result.key_points.filter((point: unknown): point is string => typeof point === "string" && point.trim().length > 0).slice(0, 6) : []; const rawSteps = sourceText.split(/(?<=[.!?])\s+|\n+|\s+(?:and|but|which|then|also)\s+|,\s*/i).map((line) => line.trim()).filter((line) => line.length > 5).slice(0, 6); const conceptLabel = detected ? (concepts.find((item) => item.id === detected.kind)?.label ?? "Diagram") : ""; const generalSteps = extracted.length >= 2 ? extracted : rawSteps.length >= 2 ? rawSteps : [result.title || "Main idea", (extracted[0] || rawSteps[0] || sourceText).slice(0, 120)]; const aiDiagram = mode === "organise" && Array.isArray(result.diagrams) ? result.diagrams.find((diagram: Diagram) => Array.isArray(diagram.nodes) && diagram.nodes.length > 1 && Array.isArray(diagram.edges)) : undefined; const newDiagram: Diagram | null = mode !== "organise" ? null : aiDiagram ?? (detected ? { kind: detected.kind, label: conceptLabel } : { kind: "general", label: `${result.title || "Note"} · key ideas`, steps: generalSteps }); setNote((n) => { const base = n ?? { id: 0, title: result.title || "Untitled note", content: "", transcript: "", theme: "floral" as Theme, handwriting: "clean" as Hand, diagrams: [], updated_at: new Date().toISOString() }; const content = mode === "organise" ? result.content : `${base.content.trim()}\n\n## ${mode === "summary" ? "Summary" : "Key points"}\n\n${result.content}`; const diagrams = newDiagram && !base.diagrams.some((d) => d.kind === newDiagram.kind && d.label === newDiagram.label) ? [...base.diagrams, newDiagram] : base.diagrams; return { ...base, title: result.title || base.title, content, transcript: transcript || base.transcript, diagrams }; }); if (mode === "organise") setEditingContent(false); setSuggested(Array.isArray(result.concepts) ? result.concepts.filter((c: { kind: string }) => concepts.some((known) => known.id === c.kind)) : detected ? [{ name: detected.label, kind: detected.id }] : []); } catch (e) { setError(e instanceof Error ? e.message : "AI organisation failed"); } finally { setBusy(false); } }
   const [suggested, setSuggested] = useState<{ name: string; kind: string }[]>([]);
-  const availableConcepts = note ? concepts.filter((concept) => note.content.toLowerCase().includes(concept.label.toLowerCase()) && !note.diagrams.some((diagram) => diagram.kind === concept.id)) : [];
+  const noteSource = note ? `${note.title} ${note.content} ${note.transcript} ${transcript}` : "";
+  const matchingConcept = findConcept(noteSource);
+  const availableConcepts = note && matchingConcept && !note.diagrams.some((diagram) => diagram.kind === matchingConcept.id) ? [matchingConcept] : [];
   const diagramSuggestions = suggested.filter((suggestion) => !note?.diagrams.some((diagram) => diagram.kind === suggestion.kind));
   const hasFormattedContent = Boolean(note?.content.split("\n").some((line) => /^(?:#{1,2} |\*\*.+\*\*|[-•] )/.test(line.trim())));
   async function startRecording() { setError(""); try { const media = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.current = media; chunks.current = []; const rec = new MediaRecorder(media); recorder.current = rec; rec.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); }; rec.onstop = () => { media.getTracks().forEach((track) => track.stop()); setTranscript((text) => text.trim()); }; rec.start(); setSeconds(0); setRecording(true); setPaused(false);
