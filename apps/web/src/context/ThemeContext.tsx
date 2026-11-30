@@ -33,6 +33,7 @@ function readInitialColorMode(): ColorMode {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [colorMode, setColorMode] = useState<ColorMode>(readInitialColorMode);
+  const [activeAgent, setActiveAgent] = useState<AgentSummary | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -45,21 +46,36 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [colorMode]);
 
-  const toggleColorMode = useCallback(() => {
-    setColorMode((prev) => (prev === "light" ? "dark" : "light"));
-  }, []);
-
-  const setAgentTheme = useCallback((agent: AgentSummary | null) => {
+  useEffect(() => {
     const rootStyle = document.documentElement.style;
-    if (!agent) {
+    if (!activeAgent) {
       rootStyle.removeProperty("--accent");
       rootStyle.removeProperty("--accent-2");
       rootStyle.removeProperty("--orb");
       return;
     }
-    rootStyle.setProperty("--accent", agent.accent);
-    rootStyle.setProperty("--accent-2", agent.gradient[1] ?? agent.accent);
-    rootStyle.setProperty("--orb", agent.orb);
+    const baseAccent = activeAgent.accent;
+    const baseAccent2 = activeAgent.gradient[1] ?? activeAgent.accent;
+    if (colorMode === "light") {
+      // Keep Day (light) mode colours bright and vibrant when the user toggles Day mode.
+      rootStyle.setProperty(
+        "--accent",
+        `color-mix(in srgb, ${baseAccent} 78%, ${activeAgent.gradient[0]})`,
+      );
+      rootStyle.setProperty("--accent-2", baseAccent2);
+    } else {
+      rootStyle.setProperty("--accent", baseAccent);
+      rootStyle.setProperty("--accent-2", baseAccent2);
+    }
+    rootStyle.setProperty("--orb", activeAgent.orb);
+  }, [activeAgent, colorMode]);
+
+  const toggleColorMode = useCallback(() => {
+    setColorMode((prev) => (prev === "light" ? "dark" : "light"));
+  }, []);
+
+  const setAgentTheme = useCallback((agent: AgentSummary | null) => {
+    setActiveAgent(agent);
   }, []);
 
   return (

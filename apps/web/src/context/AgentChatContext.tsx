@@ -87,6 +87,7 @@ interface AgentChatContextValue {
   startNewChat: (agentId: string) => void;
   removeConversation: (agentId: string, conversationId: number) => Promise<void>;
   sendMessage: (agentId: string, rawText: string) => Promise<boolean>;
+  appendLocalTurn: (agentId: string, userText: string, assistantText: string) => void;
   stopStreaming: (agentId: string) => void;
   confirmPendingAction: (
     agentId: string,
@@ -881,6 +882,34 @@ export function AgentChatProvider({
     [updateSession],
   );
 
+  const appendLocalTurn = useCallback(
+    (agentId: string, userText: string, assistantText: string) => {
+      const now = new Date().toISOString();
+      const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const userMsg: ChatMessage = {
+        id: `local-user-${stamp}`,
+        role: "user",
+        content: userText,
+        created_at: now,
+      };
+      const assistantMsg: ChatMessage = {
+        id: `local-assistant-${stamp}`,
+        role: "assistant",
+        content: assistantText,
+        created_at: now,
+      };
+      updateSession(agentId, (s) => ({
+        ...s,
+        messages: [...s.messages, userMsg, assistantMsg],
+        errorMessage: null,
+        failedPrompt: null,
+        hasUnreadReply: activeViewingAgentIdRef.current !== agentId,
+      }));
+      voiceHooksMap.current[agentId]?.onAssistantReply?.(assistantText);
+    },
+    [updateSession],
+  );
+
   return (
     <AgentChatContext.Provider
       value={{
@@ -893,6 +922,7 @@ export function AgentChatProvider({
         startNewChat,
         removeConversation,
         sendMessage,
+        appendLocalTurn,
         stopStreaming,
         confirmPendingAction,
         cancelPendingAction,

@@ -1,12 +1,23 @@
 {
   "id": "translator",
-  "name": "Voice Translator",
-  "tagline": "Live voice translation across languages",
-  "accent": "#e11d48",
-  "gradient": ["#e11d48", "#fb7185"],
-  "orb": "radial-gradient(circle at 35% 35%, #fecdd3, #e11d48 70%, #881337)",
+  "name": "Fluencia",
+  "tagline": "Translate voice & text naturally across Kannada, English, Hindi, Marathi, and any language",
+  "accent": "#be185d",
+  "gradient": ["#ff4d6d", "#8b5cf6"],
+  "orb": "linear-gradient(180deg, #ff4d6d 0%, #da48ad 52%, #8b5cf6 100%)",
   "systemPrompt": "prompt.md",
-  "languages": ["en", "hi", "mr", "es", "fr"],
+  "languages": ["en", "kn", "hi", "mr"],
   "tools": [],
-  "mode": "chat"
+  "mode": "chat",
+  "greeting": "I'm Fluencia, your voice translator. Speak in Kannada, English, Hindi, Marathi, or any language and I will translate it right away.",
+  "suggestions": [
+    "Translate Kannada to English, Hindi, or Marathi",
+    "Translate 'How are you doing today?' into Kannada",
+    "Translate Hindi to Marathi"
+  ],
+  "voice": {
+    "rate": 1.08,
+    "pitch": 1.02,
+    "micVariant": "waveform"
+  }
 }

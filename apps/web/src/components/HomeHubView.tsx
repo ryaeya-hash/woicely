@@ -4,7 +4,13 @@ import { useAgentChatContext } from "../context/AgentChatContext";
 import { useAgentChat } from "../hooks/useAgentChat";
 import { useAgentVoice } from "../hooks/useAgentVoice";
 import type { AgentSummary } from "../lib/auth";
+import { nextGreetingSeed, pickAgentGreeting } from "../lib/agentGreetings";
 import { getLocalTimeContext, pickDynamicHomeCopy } from "../lib/timeGreeting";
+import {
+  parseGlobalVoiceCommand,
+  type VoiceCommandAction,
+} from "../lib/voiceCommandRouter";
+import { hasUserTapped, markUserTapped } from "../voice";
 import {
   ChatMessageBubbles,
   ConversationListPanel,
@@ -22,6 +28,7 @@ interface HomeHubViewProps {
   agentsError: string | null;
   missingAgentId?: string;
   onSelectAgent: (agentId: string) => void;
+  onVoiceCommand?: (action: VoiceCommandAction) => void;
 }
 
 const DEFAULT_HOME_SUGGESTIONS = [
@@ -42,18 +49,22 @@ export function HomeHubView({
   agentsError,
   missingAgentId,
   onSelectAgent,
+  onVoiceCommand,
 }: HomeHubViewProps) {
   const { getSession } = useAgentChatContext();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [inputText, setInputText] = useState("");
   const [greetingSeed] = useState(() => Math.floor(Math.random() * 1000));
+  const [voiceGreetingSeed] = useState(() => nextGreetingSeed("echo"));
   const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const speakReplyRef = useRef<(text: string) => void>(() => {});
   const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
     () => {},
   );
+  const handleEchoInputRef = useRef<(rawText: string) => void>(() => {});
 
   const {
     conversations,
@@ -99,12 +110,84 @@ export function HomeHubView({
     onInterimTranscript: (text) => setInputText(text),
     onFinalTranscript: (text) => {
       setInputText("");
-      void sendMessage(text);
+      handleEchoInputRef.current(text);
     },
   });
 
   speakReplyRef.current = voice.speakReply;
   speakStreamRef.current = voice.speakStreamSentence;
+
+  handleEchoInputRef.current = (rawText: string) => {
+    const trimmed = rawText.trim();
+
+    if (!trimmed) {
+      return;
+    }
+
+    const cmd = parseGlobalVoiceCommand(trimmed, "home");
+
+    if (cmd && onVoiceCommand) {
+      if (
+        cmd.spokenConfirmation &&
+        (cmd.type !== "open_agent" || !cmd.forwardText)
+      ) {
+        speakReplyRef.current(cmd.spokenConfirmation);
+      }
+
+      onVoiceCommand(cmd);
+      return;
+    }
+
+    void sendMessage(trimmed);
+  };
+
+  const homeGreetedRef = useRef(false);
+
+  useEffect(() => {
+    if (homeGreetedRef.current || voice.isMuted) {
+      return;
+    }
+
+    homeGreetedRef.current = true;
+
+    const first = userName?.trim().split(/\s+/)[0] ?? null;
+
+    const greetingSpeech = pickAgentGreeting(
+      "echo",
+      first,
+      "Echo",
+      voice.voiceLang,
+      voiceGreetingSeed,
+    );
+
+    speakReplyRef.current(greetingSpeech);
+
+    if (!hasUserTapped() && typeof window !== "undefined") {
+      const retryOnTap = () => {
+        markUserTapped();
+        window.removeEventListener("pointerdown", retryOnTap, true);
+
+        if (!voice.isSpeaking && !voice.isMuted) {
+          speakReplyRef.current(greetingSpeech);
+        }
+      };
+
+      window.addEventListener("pointerdown", retryOnTap, {
+        capture: true,
+        once: true,
+      });
+
+      return () => {
+        window.removeEventListener("pointerdown", retryOnTap, true);
+      };
+    }
+  }, [
+    userName,
+    voice.isMuted,
+    voice.isSpeaking,
+    voice.voiceLang,
+    voiceGreetingSeed,
+  ]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -130,6 +213,7 @@ export function HomeHubView({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     const trimmed = inputText.trim();
 
     if (!trimmed || isStreaming) {
@@ -138,7 +222,7 @@ export function HomeHubView({
 
     voice.interruptSpeech();
     setInputText("");
-    void sendMessage(trimmed);
+    handleEchoInputRef.current(trimmed);
   }
 
   const orbState: OrbState = voice.isListening
@@ -182,7 +266,6 @@ export function HomeHubView({
       {/* Direct Home Chat (Echo) */}
       <section className="mx-auto w-full max-w-4xl">
         <div className="theme-transition rounded-3xl border border-[var(--border)] bg-[var(--surface)]/85 p-5 shadow-lg backdrop-blur-xl sm:p-8">
-          {/* Chat Header Controls */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
@@ -193,6 +276,7 @@ export function HomeHubView({
                     "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
                 }}
               />
+
               <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
                 Woicly
               </span>
@@ -265,6 +349,7 @@ export function HomeHubView({
                 isStreaming={isStreaming}
                 onSelect={async (id) => {
                   const ok = await selectConversation(id);
+
                   if (ok) {
                     setHistoryOpen(false);
                   }
@@ -274,7 +359,7 @@ export function HomeHubView({
             </div>
           )}
 
-          {/* Suggestion Chips (when empty) or Messages */}
+          {/* Suggestion Chips or Messages */}
           {loadingMessages ? (
             <div className="py-10 text-center text-base text-[var(--text-muted)]">
               Loading conversation...
@@ -369,7 +454,7 @@ export function HomeHubView({
         </div>
       </section>
 
-      {/* Specialized Assistants Cards (excluding Echo) */}
+      {/* Specialized Assistants Cards */}
       <section>
         <div className="mb-5 flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
@@ -416,6 +501,7 @@ export function HomeHubView({
               const isWorking = agentSession.isStreaming;
               const isReady = !isWorking && agentSession.hasUnreadReply;
 
+              // Keep My List's orb green regardless of its default agent theme.
               const isMyList =
                 agent.id.toLowerCase().includes("todo") ||
                 agent.id.toLowerCase().includes("list") ||
@@ -425,9 +511,7 @@ export function HomeHubView({
                 ? ["#A8E6A1", "#43A66B"]
                 : agent.gradient;
 
-              const orbBackground = isMyList
-                ? "#E8F7E9"
-                : agent.orb;
+              const orbBackground = isMyList ? "#E8F7E9" : agent.orb;
 
               return (
                 <button
@@ -456,9 +540,23 @@ export function HomeHubView({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
-                        {agent.name}
-                      </h4>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
+                          {agent.name}
+                        </h4>
+
+                        {agent.audienceTag && (
+                          <span
+                            className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                            style={{
+                              color: "white",
+                              backgroundColor: agent.accent,
+                            }}
+                          >
+                            {agent.audienceTag}
+                          </span>
+                        )}
+                      </div>
 
                       {isWorking ? (
                         <span

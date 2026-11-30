@@ -1,11 +1,11 @@
 /** Supported voice language choices mapped to BCP-47 locale codes and storage. */
 
-export type VoiceLangCode = "en" | "hinglish" | "hi" | "mr";
+export type VoiceLangCode = "en" | "hinglish" | "hi" | "mr" | "kn";
 
 export interface VoiceLanguageOption {
   code: VoiceLangCode;
   label: string;
-  locale: "en-IN" | "hi-IN" | "mr-IN";
+  locale: "en-IN" | "hi-IN" | "mr-IN" | "kn-IN";
 }
 
 export const VOICE_LANGUAGE_OPTIONS: readonly VoiceLanguageOption[] = [
@@ -13,6 +13,7 @@ export const VOICE_LANGUAGE_OPTIONS: readonly VoiceLanguageOption[] = [
   { code: "hinglish", label: "Hinglish", locale: "en-IN" },
   { code: "hi", label: "Hindi", locale: "hi-IN" },
   { code: "mr", label: "Marathi", locale: "mr-IN" },
+  { code: "kn", label: "Kannada", locale: "kn-IN" },
 ] as const;
 
 const VOICE_LANG_STORAGE_PREFIX = "woicly.voice.lang.";
@@ -31,13 +32,18 @@ export function normalizeVoiceLangCode(raw?: string | null): VoiceLangCode {
   if (lower === "mr" || lower === "mr-in" || lower === "marathi") {
     return "mr";
   }
+  if (lower === "kn" || lower === "kn-in" || lower === "kannada") {
+    return "kn";
+  }
   if (lower === "hinglish") {
     return "hinglish";
   }
   return "en";
 }
 
-export function resolveVoiceLocale(langOrLocale: string): "en-IN" | "hi-IN" | "mr-IN" {
+export function resolveVoiceLocale(
+  langOrLocale: string,
+): "en-IN" | "hi-IN" | "mr-IN" | "kn-IN" {
   const normalized = normalizeVoiceLangCode(langOrLocale);
   const found = VOICE_LANGUAGE_OPTIONS.find((opt) => opt.code === normalized);
   return found ? found.locale : "en-IN";

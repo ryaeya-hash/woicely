@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { VoiceMicProps } from "../components/VoiceMic.tsx";
+import { NestaMic } from "./NestaMic.tsx";
 
 /**
  * Registry mapping agent ids to custom React microphone UI components.
@@ -7,7 +8,9 @@ import type { VoiceMicProps } from "../components/VoiceMic.tsx";
  * Teammates can replace the default VoiceMic animations, icon, shape, or rings
  * for their assistant by registering a component implementing VoiceMicProps.
  */
-const customMicRegistry = new Map<string, ComponentType<VoiceMicProps>>();
+const customMicRegistry = new Map<string, ComponentType<VoiceMicProps>>([
+  ["nesta", NestaMic],
+]);
 
 export function registerAgentMic(
   agentId: string,
