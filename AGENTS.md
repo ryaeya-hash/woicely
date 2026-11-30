@@ -16,8 +16,9 @@ A multi-agent voice assistant "hub". One neutral base app hosts several agents (
 ## Standing Rules
 
 1. **Agent structure & isolation**
-   - Every agent lives in `agents/<id>/` and contains `manifest.json`, `prompt.md`, and optionally `tools.py` and a dashboard page.
-   - Agents never edit `core/`.
+   - Every agent lives in `agents/<id>/` and contains `manifest.json`, `prompt.md`, and optionally `tools.py`, `models.py`, `routes.py`, and a dashboard page.
+   - Agents never edit `core/` and never import from `core/` or `apps/api/` beyond the provided helpers (`core/database.py` for `Base`, `get_db`, `SessionLocal`; `core/dependencies.py` for `get_current_user_id`; `core/tools.py` for `ToolSpec`).
+   - Agent routes in `agents/<id>/routes.py` are mounted automatically under `/agents/<id>/` and every query must filter by the logged-in user's `user_id`.
 
 2. **Theming**
    - Theming uses CSS variables (`--accent`, `--accent-2`, `--orb`) set from the active agent's `manifest.json`.

@@ -1,7 +1,40 @@
 """Pydantic request and response schemas for authentication and user endpoints."""
 
-from datetime import datetime
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from datetime import datetime, timezone
+from typing import Annotated, Any
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    field_validator,
+)
+
+
+def utc_now() -> datetime:
+    """Return the current timezone-aware UTC datetime."""
+    return datetime.now(timezone.utc)
+
+
+def ensure_utc(value: datetime) -> datetime:
+    """Attach UTC tzinfo to naive datetimes (e.g. from SQLite) or normalize to UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def format_utc_iso(value: datetime) -> str:
+    """Serialize any datetime as ISO-8601 UTC with a trailing 'Z'."""
+    return ensure_utc(value).isoformat().replace("+00:00", "Z")
+
+
+UTCDatetime = Annotated[
+    datetime,
+    AfterValidator(ensure_utc),
+    PlainSerializer(format_utc_iso, return_type=str, when_used="json"),
+]
 
 
 def _validate_password(value: str) -> str:
@@ -69,7 +102,7 @@ class UserResponse(BaseModel):
     id: int
     name: str
     email: EmailStr
-    created_at: datetime
+    created_at: UTCDatetime
 
 
 class TokenResponse(BaseModel):
@@ -122,7 +155,7 @@ class MessageResponse(BaseModel):
     conversation_id: int
     role: str
     content: str
-    created_at: datetime
+    created_at: UTCDatetime
 
 
 class ConversationSummary(BaseModel):
@@ -133,11 +166,53 @@ class ConversationSummary(BaseModel):
     id: int
     agent_id: str
     title: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UTCDatetime
+    updated_at: UTCDatetime
+
+
+class ActionFieldSchema(BaseModel):
+    """UI metadata describing one editable parameter of a pending action."""
+
+    name: str
+    label: str
+    type: str = "string"
+    required: bool = True
+    description: str | None = None
+
+
+class PendingActionResponse(BaseModel):
+    """Public representation of a pending, confirmed, cancelled, or expired action."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_id: str
+    conversation_id: int
+    tool_name: str
+    title: str
+    arguments: dict[str, Any]
+    fields: list[ActionFieldSchema] = Field(default_factory=list)
+    status: str
+    result: Any = None
+    created_at: UTCDatetime
+    expires_at: UTCDatetime
+
+
+class ConfirmActionRequest(BaseModel):
+    """Optional edited arguments supplied when confirming a pending action."""
+
+    arguments: dict[str, Any] | None = None
+
+
+class ActionResolutionResponse(BaseModel):
+    """Result returned after confirming or cancelling a pending action."""
+
+    action: PendingActionResponse
+    assistant_message: MessageResponse
 
 
 class ConversationDetail(ConversationSummary):
-    """Conversation metadata paired with its ordered messages."""
+    """Conversation metadata paired with its ordered messages and pending actions."""
 
     messages: list[MessageResponse]
+    pending_actions: list[PendingActionResponse] = Field(default_factory=list)

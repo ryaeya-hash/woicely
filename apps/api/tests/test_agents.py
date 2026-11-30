@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
 from apps.api.auth import get_current_user, register
@@ -248,6 +248,12 @@ class AgentRegistryTests(unittest.TestCase):
                         "suggestions",
                     },
                 )
+
+                # Echo declares save_note + list_notes tools and /agents/echo/notes route
+                self.assertIn("save_note", app.state.agent_tools.get("echo", {}))
+                self.assertIn("list_notes", app.state.agent_tools.get("echo", {}))
+                self.assertIn("/agents/echo/notes", app.openapi()["paths"])
+                self.assertIn("echo_notes", inspect(engine).get_table_names())
             finally:
                 Base.metadata.drop_all(bind=engine)
                 engine.dispose()
@@ -256,6 +262,61 @@ class AgentRegistryTests(unittest.TestCase):
                 else:
                     os.environ["JWT_SECRET"] = prev_secret
                 get_settings.cache_clear()
+
+    def test_manifest_listing_missing_tool_is_skipped_with_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            agents_dir = Path(tmp)
+
+            valid_dir = agents_dir / "valid_agent"
+            valid_dir.mkdir()
+            (valid_dir / "prompt.md").write_text("Valid agent prompt.", encoding="utf-8")
+            (valid_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "id": "valid_agent",
+                        "name": "Valid Agent",
+                        "tagline": "No tools needed",
+                        "accent": "#10b981",
+                        "gradient": ["#10b981", "#34d399"],
+                        "orb": "radial-gradient(circle, #6ee7b7, #10b981)",
+                        "systemPrompt": "prompt.md",
+                        "languages": ["en"],
+                        "tools": [],
+                        "mode": "chat",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            broken_dir = agents_dir / "broken_tools"
+            broken_dir.mkdir()
+            (broken_dir / "prompt.md").write_text("Broken tools prompt.", encoding="utf-8")
+            (broken_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "id": "broken_tools",
+                        "name": "Broken Tools",
+                        "tagline": "Missing declared tool",
+                        "accent": "#ef4444",
+                        "gradient": ["#ef4444", "#f97316"],
+                        "orb": "radial-gradient(circle, #fca5a5, #ef4444)",
+                        "systemPrompt": "prompt.md",
+                        "languages": ["en"],
+                        "tools": ["does_not_exist"],
+                        "mode": "chat",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with self.assertLogs("apps.api.registry", level="WARNING") as logs:
+                loaded = scan_agents(agents_dir)
+
+            self.assertEqual([agent.id for agent in loaded], ["valid_agent"])
+            self.assertTrue(
+                any("does_not_exist" in entry for entry in logs.output),
+                logs.output,
+            )
 
 
 if __name__ == "__main__":

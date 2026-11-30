@@ -5,6 +5,7 @@ import {
   ChatMessageBubbles,
   ConversationListPanel,
 } from "./ChatMessageList";
+import { ConfirmActionCard } from "./ConfirmActionCard";
 import { Orb, type OrbState } from "./Orb";
 
 interface AgentChatViewProps {
@@ -20,6 +21,9 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
     historyLoading,
     activeConversationId,
     messages,
+    pendingActions,
+    resolvingActionId,
+    actionErrors,
     loadingMessages,
     isStreaming,
     waitingFirstToken,
@@ -31,6 +35,8 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
     startNewChat,
     removeConversation,
     sendMessage,
+    confirmPendingAction,
+    cancelPendingAction,
   } = useAgentChat({ agentId: agent.id, autoLoadLatest: true });
 
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -44,7 +50,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isStreaming]);
+  }, [messages, pendingActions, isStreaming]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,12 +62,13 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
     void sendMessage(trimmed);
   }
 
-  const orbState: OrbState = waitingFirstToken ? "thinking" : "idle";
+  const orbState: OrbState =
+    waitingFirstToken || resolvingActionId !== null ? "thinking" : "idle";
 
   return (
-    <div className="flex flex-1 flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-6">
       {/* Agent Mesh Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-5 py-6 sm:px-8">
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-7 sm:px-9">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-75"
@@ -74,18 +81,18 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
           }}
         />
 
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
+        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-5">
             <Orb
               state={orbState}
               size="md"
-              className="!h-16 !w-16 sm:!h-20 sm:!w-20"
+              className="!h-20 !w-20 sm:!h-24 sm:!w-24"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text)]">
+              <h2 className="font-display text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
                 {agent.name}
               </h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
+              <p className="mt-1.5 text-base text-[var(--text-muted)]">
                 {agent.tagline}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -165,29 +172,29 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
 
       {/* Chat Messages Container */}
       <section
-        className="theme-transition flex min-h-[340px] flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-4 backdrop-blur-xl sm:p-6"
+        className="theme-transition flex min-h-[440px] flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-5 backdrop-blur-xl sm:p-8"
         style={{
           borderColor: "color-mix(in srgb, var(--accent) 24%, var(--border))",
         }}
       >
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
           {loadingMessages ? (
-            <div className="flex h-48 items-center justify-center text-sm text-[var(--text-muted)]">
+            <div className="flex h-52 items-center justify-center text-base text-[var(--text-muted)]">
               Loading conversation...
             </div>
-          ) : messages.length === 0 ? (
-            <div className="flex min-h-[240px] flex-col items-center justify-center px-2 py-8 text-center">
-              <p className="font-display max-w-md text-xl font-bold text-[var(--text)] sm:text-2xl">
+          ) : messages.length === 0 && pendingActions.length === 0 ? (
+            <div className="flex min-h-[280px] flex-col items-center justify-center px-2 py-8 text-center">
+              <p className="font-display max-w-lg text-2xl font-bold text-[var(--text)] sm:text-3xl">
                 {agent.greeting}
               </p>
-              <div className="mt-6 flex max-w-xl flex-wrap items-center justify-center gap-2.5">
+              <div className="mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-3">
                 {agent.suggestions.slice(0, 3).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
                     disabled={isStreaming}
                     onClick={() => void sendMessage(suggestion)}
-                    className="theme-transition min-h-11 cursor-pointer rounded-full border px-4 py-2 text-sm font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40"
+                    className="theme-transition min-h-12 cursor-pointer rounded-full border px-5 py-2.5 text-sm font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40 sm:text-base"
                     style={{
                       borderColor:
                         "color-mix(in srgb, var(--accent) 36%, var(--border))",
@@ -201,12 +208,24 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
               </div>
             </div>
           ) : (
-            <ChatMessageBubbles
-              messages={messages}
-              isStreaming={isStreaming}
-              streamingBubbleId={streamingBubbleId}
-              statusMessage={statusMessage}
-            />
+            <>
+              <ChatMessageBubbles
+                messages={messages}
+                isStreaming={isStreaming}
+                streamingBubbleId={streamingBubbleId}
+                statusMessage={statusMessage}
+              />
+              {pendingActions.map((action) => (
+                <ConfirmActionCard
+                  key={action.id}
+                  action={action}
+                  busy={resolvingActionId === action.id}
+                  error={actionErrors[action.id]}
+                  onConfirm={confirmPendingAction}
+                  onCancel={cancelPendingAction}
+                />
+              ))}
+            </>
           )}
           <div ref={messagesEndRef} />
         </div>
@@ -230,7 +249,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
         )}
 
         {/* Composer */}
-        <form onSubmit={handleSubmit} className="mt-4 flex items-center gap-2.5">
+        <form onSubmit={handleSubmit} className="mt-5 flex items-center gap-3">
           <input
             type="text"
             value={inputText}
@@ -238,7 +257,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
             disabled={isStreaming}
             maxLength={2000}
             placeholder={`Message ${agent.name}...`}
-            className="min-h-12 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none disabled:cursor-default disabled:opacity-45"
+            className="min-h-14 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none disabled:cursor-default disabled:opacity-45"
           />
 
           <button
@@ -246,7 +265,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
             disabled={isStreaming || !inputText.trim()}
             aria-label="Send message"
             title="Send message"
-            className="theme-transition inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
+            className="theme-transition inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
             style={{
               background:
                 "linear-gradient(135deg, var(--accent), var(--accent-2))",
@@ -273,7 +292,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
             aria-disabled="true"
             title="Voice is coming soon"
             aria-label="Voice is coming soon"
-            className="inline-flex h-12 w-12 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
+            className="inline-flex h-14 w-14 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
           >
             <svg
               aria-hidden="true"

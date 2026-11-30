@@ -3,13 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getToken } from "../lib/auth";
 import {
+  cancelAction,
+  confirmAction,
   deleteConversation,
+  fetchAction,
   fetchConversationDetail,
   fetchConversations,
   streamChatMessage,
   type ChatDonePayload,
   type ChatMessage,
   type ConversationSummary,
+  type PendingAction,
 } from "../lib/chat";
 
 interface UseAgentChatOptions {
@@ -43,6 +47,11 @@ export function useAgentChat({
   const [streamingBubbleId, setStreamingBubbleId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedPrompt, setFailedPrompt] = useState<string | null>(null);
+  const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
+  const [resolvingActionId, setResolvingActionId] = useState<number | null>(
+    null,
+  );
+  const [actionErrors, setActionErrors] = useState<Record<number, string>>({});
 
   const streamAbortRef = useRef<AbortController | null>(null);
   const printTimerRef = useRef<number | null>(null);
@@ -68,6 +77,9 @@ export function useAgentChat({
     stopTypewriter();
     setActiveConversationId(null);
     setMessages([]);
+    setPendingActions([]);
+    setActionErrors({});
+    setResolvingActionId(null);
     setErrorMessage(null);
     setFailedPrompt(null);
     setIsStreaming(false);
@@ -103,6 +115,8 @@ export function useAgentChat({
           if (!controller.signal.aborted) {
             setActiveConversationId(detail.id);
             setMessages(detail.messages);
+            setPendingActions(detail.pending_actions ?? []);
+            setActionErrors({});
           }
         }
       } catch (err) {
@@ -157,6 +171,8 @@ export function useAgentChat({
         const detail = await fetchConversationDetail(token, conversationId);
         setActiveConversationId(detail.id);
         setMessages(detail.messages);
+        setPendingActions(detail.pending_actions ?? []);
+        setActionErrors({});
         return true;
       } catch (err) {
         if (handleAuthFailureIfCleared()) {
@@ -179,6 +195,9 @@ export function useAgentChat({
     }
     setActiveConversationId(null);
     setMessages([]);
+    setPendingActions([]);
+    setActionErrors({});
+    setResolvingActionId(null);
     setErrorMessage(null);
     setFailedPrompt(null);
   }, [isStreaming]);
@@ -203,6 +222,8 @@ export function useAgentChat({
         if (activeConversationId === conversationId) {
           setActiveConversationId(null);
           setMessages([]);
+          setPendingActions([]);
+          setActionErrors({});
         }
       } catch (err) {
         if (handleAuthFailureIfCleared()) {
@@ -347,6 +368,37 @@ export function useAgentChat({
               );
             }
           },
+          onPendingAction: (payload) => {
+            stopTypewriter();
+            setActiveConversationId(payload.conversation.id);
+            setMessages((prev) =>
+              prev.flatMap((msg) => {
+                if (msg.id === tempUserId) {
+                  return [payload.user_message];
+                }
+                if (msg.id === tempAssistantId) {
+                  return payload.assistant_message
+                    ? [payload.assistant_message]
+                    : [];
+                }
+                return [msg];
+              }),
+            );
+            setConversations((prev) => {
+              const withoutCurrent = prev.filter(
+                (item) => item.id !== payload.conversation.id,
+              );
+              return [payload.conversation, ...withoutCurrent];
+            });
+            setPendingActions((prev) => [
+              ...prev.filter((item) => item.id !== payload.action.id),
+              payload.action,
+            ]);
+            setStreamingBubbleId(null);
+            setIsStreaming(false);
+            setWaitingFirstToken(false);
+            setStatusMessage(null);
+          },
           onDone: (payload) => {
             streamDonePayload = payload;
             targetText = payload.assistant_message.content;
@@ -393,11 +445,124 @@ export function useAgentChat({
     ],
   );
 
+  const confirmPendingAction = useCallback(
+    async (actionId: number, editedArguments?: Record<string, unknown>) => {
+      if (resolvingActionId !== null || isStreaming) {
+        return false;
+      }
+      const token = getToken();
+      if (!token) {
+        logout();
+        navigate("/login", { replace: true });
+        return false;
+      }
+
+      setActionErrors((prev) => {
+        const next = { ...prev };
+        delete next[actionId];
+        return next;
+      });
+      setResolvingActionId(actionId);
+      try {
+        const result = await confirmAction(token, actionId, editedArguments);
+        setPendingActions((prev) =>
+          prev.map((item) => (item.id === actionId ? result.action : item)),
+        );
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === result.assistant_message.id)) {
+            return prev;
+          }
+          return [...prev, result.assistant_message];
+        });
+        return true;
+      } catch (err) {
+        if (handleAuthFailureIfCleared()) {
+          return false;
+        }
+        setActionErrors((prev) => ({
+          ...prev,
+          [actionId]:
+            err instanceof Error ? err.message : "Could not confirm action.",
+        }));
+        try {
+          const latest = await fetchAction(token, actionId);
+          setPendingActions((prev) =>
+            prev.map((item) => (item.id === actionId ? latest : item)),
+          );
+        } catch {
+          // Keep existing action card state if refresh fails
+        }
+        return false;
+      } finally {
+        setResolvingActionId(null);
+      }
+    },
+    [handleAuthFailureIfCleared, isStreaming, logout, navigate, resolvingActionId],
+  );
+
+  const cancelPendingAction = useCallback(
+    async (actionId: number) => {
+      if (resolvingActionId !== null || isStreaming) {
+        return false;
+      }
+      const token = getToken();
+      if (!token) {
+        logout();
+        navigate("/login", { replace: true });
+        return false;
+      }
+
+      setActionErrors((prev) => {
+        const next = { ...prev };
+        delete next[actionId];
+        return next;
+      });
+      setResolvingActionId(actionId);
+      try {
+        const result = await cancelAction(token, actionId);
+        setPendingActions((prev) =>
+          prev.map((item) => (item.id === actionId ? result.action : item)),
+        );
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === result.assistant_message.id)) {
+            return prev;
+          }
+          return [...prev, result.assistant_message];
+        });
+        return true;
+      } catch (err) {
+        if (handleAuthFailureIfCleared()) {
+          return false;
+        }
+        setActionErrors((prev) => ({
+          ...prev,
+          [actionId]:
+            err instanceof Error ? err.message : "Could not cancel action.",
+        }));
+        try {
+          const latest = await fetchAction(token, actionId);
+          setPendingActions((prev) =>
+            prev.map((item) => (item.id === actionId ? latest : item)),
+          );
+        } catch {
+          // Keep existing action card state if refresh fails
+        }
+        return false;
+      } finally {
+        setResolvingActionId(null);
+      }
+    },
+    [handleAuthFailureIfCleared, isStreaming, logout, navigate, resolvingActionId],
+  );
+
   return {
     conversations,
     historyLoading,
     activeConversationId,
     messages,
+    pendingActions,
+    resolvingActionId,
+    actionErrors,
     loadingMessages,
     isStreaming,
     waitingFirstToken,
@@ -409,5 +574,7 @@ export function useAgentChat({
     startNewChat,
     removeConversation,
     sendMessage,
+    confirmPendingAction,
+    cancelPendingAction,
   };
 }

@@ -1,16 +1,23 @@
-"""Agent manifest discovery, validation, and /agents API endpoint."""
+"""Agent manifest, tools, models, and routes discovery and validation."""
 
+from dataclasses import dataclass
+import importlib
+import importlib.util
 import json
 import logging
-import re
 from pathlib import Path
+import re
+from types import ModuleType
 from typing import Literal
+import uuid
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from apps.api.auth import get_current_user
 from apps.api.models import User
+from core.database import Base
+from core.tools import ToolSpec
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +134,15 @@ class AgentSummary(BaseModel):
     suggestions: list[str]
 
 
+@dataclass
+class AgentRuntime:
+    """Validated agent manifest paired with its loaded tools and optional router."""
+
+    manifest: AgentManifest
+    tools: dict[str, ToolSpec]
+    router: APIRouter | None = None
+
+
 def resolve_system_prompt(
     manifest: AgentManifest,
     agents_dir: Path = DEFAULT_AGENTS_DIR,
@@ -141,6 +157,124 @@ def resolve_system_prompt(
             f"Prompt file '{manifest.systemPrompt}' for agent '{manifest.id}' was not found."
         )
     return prompt_path.read_text(encoding="utf-8").strip()
+
+
+def _import_agent_submodule(
+    agent_dir: Path,
+    agent_id: str,
+    submodule: str,
+    agents_dir: Path,
+) -> ModuleType:
+    """Import an optional agent Python file cleanly for both default and temp dirs."""
+    file_path = agent_dir / f"{submodule}.py"
+    if agents_dir.resolve() == DEFAULT_AGENTS_DIR.resolve():
+        return importlib.import_module(f"agents.{agent_id}.{submodule}")
+
+    unique_name = f"_woicely_temp_{agent_id}_{submodule}_{uuid.uuid4().hex[:8]}"
+    spec = importlib.util.spec_from_file_location(unique_name, file_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load spec for {file_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_and_validate_agent_models(
+    agent_dir: Path,
+    agent_id: str,
+    agents_dir: Path,
+) -> None:
+    """Import agents/<id>/models.py and enforce table prefix and user_id rules."""
+    models_path = agent_dir / "models.py"
+    if not models_path.is_file():
+        return
+
+    module = _import_agent_submodule(agent_dir, agent_id, "models", agents_dir)
+    for attr in vars(module).values():
+        if (
+            isinstance(attr, type)
+            and issubclass(attr, Base)
+            and attr is not Base
+            and getattr(attr, "__module__", None) == module.__name__
+            and hasattr(attr, "__table__")
+        ):
+            table = attr.__table__
+            if not table.name.startswith(f"{agent_id}_"):
+                raise ValueError(
+                    f"Agent table '{table.name}' must be prefixed with '{agent_id}_'."
+                )
+            if "user_id" not in table.columns:
+                raise ValueError(
+                    f"Agent table '{table.name}' must include a 'user_id' column."
+                )
+
+
+def _load_and_validate_agent_tools(
+    agent_dir: Path,
+    manifest: AgentManifest,
+    agents_dir: Path,
+) -> dict[str, ToolSpec]:
+    """Load agents/<id>/tools.py and verify every tool listed in manifest.tools exists."""
+    tools_path = agent_dir / "tools.py"
+    if not tools_path.is_file():
+        if manifest.tools:
+            missing = ", ".join(manifest.tools)
+            raise ValueError(
+                f"Manifest lists tools [{missing}], but tools.py was not found."
+            )
+        return {}
+
+    module = _import_agent_submodule(agent_dir, manifest.id, "tools", agents_dir)
+    raw_tools = getattr(module, "TOOLS", None)
+    if raw_tools is None or not isinstance(raw_tools, (list, tuple)):
+        raise ValueError("tools.py must define a TOOLS list of ToolSpec items.")
+
+    tool_map: dict[str, ToolSpec] = {}
+    for entry in raw_tools:
+        if not isinstance(entry, ToolSpec):
+            raise ValueError("All items in TOOLS must be ToolSpec instances.")
+        if not entry.name.strip() or not entry.description.strip():
+            raise ValueError("ToolSpec name and description must be non-empty.")
+        if not isinstance(entry.parameters, type) or not issubclass(
+            entry.parameters, BaseModel
+        ):
+            raise ValueError(
+                f"Tool '{entry.name}' parameters must be a Pydantic BaseModel subclass."
+            )
+        if not callable(entry.handler):
+            raise ValueError(f"Tool '{entry.name}' handler must be callable.")
+        if not isinstance(entry.requires_confirmation, bool):
+            raise ValueError(
+                f"Tool '{entry.name}' requires_confirmation must be a boolean."
+            )
+        if entry.name in tool_map:
+            raise ValueError(f"Duplicate tool name '{entry.name}' in tools.py.")
+        tool_map[entry.name] = entry
+
+    missing_tools = [name for name in manifest.tools if name not in tool_map]
+    if missing_tools:
+        raise ValueError(
+            f"Manifest lists unknown tool(s): {', '.join(missing_tools)}."
+        )
+
+    return {name: tool_map[name] for name in manifest.tools}
+
+
+def _load_agent_router(
+    agent_dir: Path,
+    agent_id: str,
+    agents_dir: Path,
+) -> APIRouter | None:
+    """Import optional agents/<id>/routes.py and return its FastAPI APIRouter."""
+    routes_path = agent_dir / "routes.py"
+    if not routes_path.is_file():
+        return None
+
+    module = _import_agent_submodule(agent_dir, agent_id, "routes", agents_dir)
+    agent_router = getattr(module, "router", None)
+    if not isinstance(agent_router, APIRouter):
+        raise ValueError("routes.py must define a FastAPI APIRouter named 'router'.")
+    return agent_router
 
 
 def load_manifest(manifest_path: Path) -> AgentManifest:
@@ -170,41 +304,52 @@ def load_manifest(manifest_path: Path) -> AgentManifest:
     return manifest
 
 
-def scan_agents(agents_dir: Path = DEFAULT_AGENTS_DIR) -> list[AgentManifest]:
-    """Scan agents/*/manifest.json, returning valid agents and logging skipped ones."""
+def scan_agent_bundles(agents_dir: Path = DEFAULT_AGENTS_DIR) -> list[AgentRuntime]:
+    """Scan agents/*/, validate manifests, models, tools, and routes, and skip broken ones."""
     if not agents_dir.is_dir():
         logger.warning("Agents directory does not exist: %s", agents_dir)
         return []
 
-    manifests: list[AgentManifest] = []
+    bundles: list[AgentRuntime] = []
     seen_ids: set[str] = set()
 
     for manifest_path in sorted(agents_dir.glob("*/manifest.json")):
         if not manifest_path.is_file():
             continue
+        agent_dir = manifest_path.parent.resolve()
         try:
             manifest = load_manifest(manifest_path)
-        except (OSError, json.JSONDecodeError, ValidationError, ValueError) as exc:
+            if manifest.id in seen_ids:
+                logger.warning(
+                    "Skipping duplicate agent id '%s' at %s",
+                    manifest.id,
+                    manifest_path,
+                )
+                continue
+
+            _load_and_validate_agent_models(agent_dir, manifest.id, agents_dir)
+            tools = _load_and_validate_agent_tools(agent_dir, manifest, agents_dir)
+            agent_router = _load_agent_router(agent_dir, manifest.id, agents_dir)
+        except Exception as exc:
             logger.warning(
-                "Skipping invalid agent manifest at %s: %s",
+                "Skipping invalid agent at %s: %s",
                 manifest_path,
                 exc,
             )
             continue
 
-        if manifest.id in seen_ids:
-            logger.warning(
-                "Skipping duplicate agent id '%s' at %s",
-                manifest.id,
-                manifest_path,
-            )
-            continue
-
         seen_ids.add(manifest.id)
-        manifests.append(manifest)
+        bundles.append(
+            AgentRuntime(manifest=manifest, tools=tools, router=agent_router)
+        )
 
-    logger.info("Loaded %d valid agent(s) from %s", len(manifests), agents_dir)
-    return manifests
+    logger.info("Loaded %d valid agent(s) from %s", len(bundles), agents_dir)
+    return bundles
+
+
+def scan_agents(agents_dir: Path = DEFAULT_AGENTS_DIR) -> list[AgentManifest]:
+    """Scan agents/*/manifest.json, returning validated manifests only."""
+    return [bundle.manifest for bundle in scan_agent_bundles(agents_dir)]
 
 
 @router.get("/agents", response_model=list[AgentSummary])

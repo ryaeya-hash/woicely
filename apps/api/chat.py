@@ -1,7 +1,7 @@
 """Chat streaming endpoint and user-scoped conversation history routes."""
 
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import timedelta
 import json
 from threading import Lock
 import time
@@ -10,9 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from apps.api.actions import serialize_pending_action
 from apps.api.auth import get_current_user
-from apps.api.models import Conversation, Message, User
+from apps.api.models import Conversation, Message, PendingAction, User
 from apps.api.registry import DEFAULT_AGENTS_DIR, AgentManifest, resolve_system_prompt
+from apps.api import schemas as api_schemas
 from apps.api.schemas import (
     ChatRequest,
     ConversationDetail,
@@ -21,6 +23,7 @@ from apps.api.schemas import (
 )
 from core import llm_client
 from core.database import get_db
+from core.tools import ToolSpec
 
 router = APIRouter(tags=["chat"])
 
@@ -84,13 +87,14 @@ def stream_chat_events(
     bind,
     user_id: int,
     agent: AgentManifest,
+    tools: list[ToolSpec] | None = None,
     system_prompt: str,
     history: list[dict[str, str]],
     user_text: str,
     conv_id: int | None,
     conv_title: str,
 ):
-    """Yield formatted SSE events while streaming Gemini output and saving messages."""
+    """Yield formatted SSE events while streaming Gemini output, tools, and saving messages."""
     if conv_id is not None:
         yield _sse_event(
             "meta",
@@ -98,20 +102,28 @@ def stream_chat_events(
         )
 
     chunks: list[str] = []
+    pending_tool_payload: dict | None = None
+    tool_map = {t.name: t for t in (tools or [])}
+
     try:
         for kind, value in llm_client.stream_chat_with_status(
             system_prompt=system_prompt,
             history=history,
             user_message=user_text,
+            tools=tools or None,
+            user_id=user_id,
         ):
             if kind == "status":
                 yield _sse_event("status", {"status": value})
             elif kind == "delta" and value:
                 chunks.append(value)
                 yield _sse_event("delta", {"text": value})
+            elif kind == "pending_action":
+                pending_tool_payload = value
+                break
 
         full_reply = "".join(chunks).strip()
-        if not full_reply:
+        if not full_reply and pending_tool_payload is None:
             raise llm_client.LLMClientError(
                 "No response was received from Gemini. Please try again."
             )
@@ -119,7 +131,7 @@ def stream_chat_events(
         yield _sse_event("error", {"detail": str(exc)})
         return
 
-    now = datetime.now(timezone.utc)
+    now = api_schemas.utc_now()
     with Session(bind=bind) as save_db:
         if conv_id is None:
             conversation = Conversation(
@@ -152,6 +164,65 @@ def stream_chat_events(
             content=user_text,
             created_at=now,
         )
+        save_db.add(user_msg)
+
+        if pending_tool_payload is not None:
+            tool_name = str(pending_tool_payload["tool_name"])
+            arguments = dict(pending_tool_payload.get("arguments") or {})
+            action_row = PendingAction(
+                user_id=user_id,
+                agent_id=agent.id,
+                conversation_id=conversation.id,
+                tool_name=tool_name,
+                arguments=arguments,
+                status="pending",
+                created_at=now,
+                expires_at=now + timedelta(minutes=10),
+            )
+            save_db.add(action_row)
+
+            assistant_msg: Message | None = None
+            if full_reply:
+                assistant_msg = Message(
+                    conversation_id=conversation.id,
+                    user_id=user_id,
+                    role="assistant",
+                    content=full_reply,
+                    created_at=now,
+                )
+                save_db.add(assistant_msg)
+
+            save_db.commit()
+            save_db.refresh(conversation)
+            save_db.refresh(user_msg)
+            save_db.refresh(action_row)
+            if assistant_msg is not None:
+                save_db.refresh(assistant_msg)
+
+            tool_spec = tool_map.get(tool_name)
+            yield _sse_event(
+                "pending_action",
+                {
+                    "conversation": ConversationSummary.model_validate(
+                        conversation
+                    ).model_dump(mode="json"),
+                    "user_message": MessageResponse.model_validate(user_msg).model_dump(
+                        mode="json"
+                    ),
+                    "assistant_message": (
+                        MessageResponse.model_validate(assistant_msg).model_dump(
+                            mode="json"
+                        )
+                        if assistant_msg is not None
+                        else None
+                    ),
+                    "action": serialize_pending_action(action_row, tool_spec).model_dump(
+                        mode="json"
+                    ),
+                },
+            )
+            return
+
         assistant_msg = Message(
             conversation_id=conversation.id,
             user_id=user_id,
@@ -159,7 +230,6 @@ def stream_chat_events(
             content=full_reply,
             created_at=now,
         )
-        save_db.add(user_msg)
         save_db.add(assistant_msg)
         save_db.commit()
         save_db.refresh(conversation)
@@ -265,10 +335,16 @@ def chat_with_agent(
         else _build_conversation_title(payload.message)
     )
 
+    agent_tools_map: dict[str, dict[str, ToolSpec]] = getattr(
+        request.app.state, "agent_tools", {}
+    )
+    agent_tools = list(agent_tools_map.get(agent.id, {}).values())
+
     event_iterator = stream_chat_events(
         bind=db.get_bind(),
         user_id=current_user.id,
         agent=agent,
+        tools=agent_tools,
         system_prompt=system_prompt,
         history=history,
         user_text=payload.message,
@@ -303,10 +379,11 @@ def list_conversations(
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetail)
 def get_conversation(
     conversation_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ConversationDetail:
-    """Return a single user-owned conversation and its ordered messages."""
+    """Return a single user-owned conversation, its messages, and pending actions."""
     conversation = (
         db.query(Conversation)
         .filter(
@@ -330,6 +407,31 @@ def get_conversation(
         .order_by(Message.id.asc())
         .all()
     )
+
+    actions = (
+        db.query(PendingAction)
+        .filter(
+            PendingAction.conversation_id == conversation.id,
+            PendingAction.user_id == current_user.id,
+        )
+        .order_by(PendingAction.id.asc())
+        .all()
+    )
+    now = api_schemas.utc_now()
+    changed = False
+    for act in actions:
+        expires = api_schemas.ensure_utc(act.expires_at)
+        if act.status == "pending" and expires <= now:
+            act.status = "expired"
+            changed = True
+    if changed:
+        db.commit()
+
+    agent_tools_map: dict[str, dict[str, ToolSpec]] = getattr(
+        request.app.state, "agent_tools", {}
+    )
+    tools_for_agent = agent_tools_map.get(conversation.agent_id, {})
+
     return ConversationDetail(
         id=conversation.id,
         agent_id=conversation.agent_id,
@@ -337,6 +439,10 @@ def get_conversation(
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
         messages=[MessageResponse.model_validate(msg) for msg in messages],
+        pending_actions=[
+            serialize_pending_action(act, tools_for_agent.get(act.tool_name))
+            for act in actions
+        ],
     )
 
 

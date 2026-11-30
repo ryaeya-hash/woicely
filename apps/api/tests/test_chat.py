@@ -177,7 +177,7 @@ class ChatEndpointTests(unittest.TestCase):
     def test_streaming_chat_history_system_prompt_and_persistence(self) -> None:
         captured_calls: list[dict] = []
 
-        def fake_stream(system_prompt: str, history: list[dict[str, str]], user_message: str):
+        def fake_stream(system_prompt: str, history: list[dict[str, str]], user_message: str, **_kwargs):
             captured_calls.append(
                 {
                     "system_prompt": system_prompt,
@@ -233,7 +233,7 @@ class ChatEndpointTests(unittest.TestCase):
                 ],
             )
 
-            detail = get_conversation(conv_id, current_user=user, db=db)
+            detail = get_conversation(conv_id, request=self.fake_request, current_user=user, db=db)
             self.assertEqual(len(detail.messages), 4)
             self.assertEqual(
                 [m.content for m in detail.messages],
@@ -246,7 +246,7 @@ class ChatEndpointTests(unittest.TestCase):
             )
 
     def test_user_cannot_read_list_or_delete_other_users_conversations(self) -> None:
-        def fake_stream(system_prompt: str, history: list[dict[str, str]], user_message: str):
+        def fake_stream(system_prompt: str, history: list[dict[str, str]], user_message: str, **_kwargs):
             yield ("delta", "Private reply")
 
         with self.SessionLocal() as db:
@@ -267,7 +267,7 @@ class ChatEndpointTests(unittest.TestCase):
 
             # Bob cannot read Alice's conversation.
             with self.assertRaises(HTTPException) as read_ctx:
-                get_conversation(alice_conv_id, current_user=bob, db=db)
+                get_conversation(alice_conv_id, request=self.fake_request, current_user=bob, db=db)
             self.assertEqual(read_ctx.exception.status_code, 404)
 
             # Bob cannot append to Alice's conversation.
@@ -290,7 +290,7 @@ class ChatEndpointTests(unittest.TestCase):
             self.assertEqual(del_ctx.exception.status_code, 404)
 
             # Alice's conversation is still intact and she can read and delete it.
-            alice_detail = get_conversation(alice_conv_id, current_user=alice, db=db)
+            alice_detail = get_conversation(alice_conv_id, request=self.fake_request, current_user=alice, db=db)
             self.assertEqual(len(alice_detail.messages), 2)
 
             del_res = delete_conversation(alice_conv_id, current_user=alice, db=db)
@@ -311,7 +311,7 @@ class ChatEndpointTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             ChatRequest(agent_id="echo", message="x" * 2001)
 
-        def failing_stream(system_prompt: str, history: list[dict[str, str]], user_message: str):
+        def failing_stream(system_prompt: str, history: list[dict[str, str]], user_message: str, **_kwargs):
             raise llm_client.LLMClientError("Rate limit reached on Gemini.")
             yield ""
 

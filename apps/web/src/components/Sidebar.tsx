@@ -62,7 +62,7 @@ export function Sidebar({
 
       <aside
         aria-label="Workspace navigation"
-        className={`theme-transition fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-300 ease-out md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+        className={`theme-transition fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-300 ease-out lg:w-80 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -106,7 +106,7 @@ export function Sidebar({
               onSelectHome();
               onClose();
             }}
-            className={`theme-transition mb-6 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`theme-transition mb-6 flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               isHomeActive
                 ? "text-white shadow-sm"
                 : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"

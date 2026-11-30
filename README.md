@@ -47,6 +47,8 @@ Key endpoints:
 - `GET /agents` — Protected endpoint listing valid agents scanned from `agents/*/manifest.json` on startup
 - `POST /chat` — Protected SSE streaming endpoint talking to Gemini via `core/llm_client.py`
 - `GET /conversations`, `GET /conversations/{id}`, `DELETE /conversations/{id}` — Protected, user-scoped chat history endpoints
+- `GET /actions/{id}`, `POST /actions/{id}/confirm`, `POST /actions/{id}/cancel` — Protected action confirmation workflow (10-minute expiry, atomic single execution)
+- `GET /agents/echo/notes` — Protected per-agent route returning the logged-in user's saved `echo_notes`
 
 ### 3. Start the Frontend Web App (`apps/web`)
 

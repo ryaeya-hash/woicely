@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useAgentChat } from "../hooks/useAgentChat";
 import type { AgentSummary } from "../lib/auth";
+import { getLocalTimeContext, pickDynamicHomeCopy } from "../lib/timeGreeting";
 import {
   ChatMessageBubbles,
   ConversationListPanel,
 } from "./ChatMessageList";
+import { ConfirmActionCard } from "./ConfirmActionCard";
 import { Orb, type OrbState } from "./Orb";
 
 interface HomeHubViewProps {
@@ -41,6 +43,9 @@ export function HomeHubView({
     historyLoading,
     activeConversationId,
     messages,
+    pendingActions,
+    resolvingActionId,
+    actionErrors,
     loadingMessages,
     isStreaming,
     waitingFirstToken,
@@ -52,20 +57,36 @@ export function HomeHubView({
     startNewChat,
     removeConversation,
     sendMessage,
+    confirmPendingAction,
+    cancelPendingAction,
   } = useAgentChat({ agentId: "echo", autoLoadLatest: false });
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inputText, setInputText] = useState("");
+  const [greetingSeed] = useState(() => Math.floor(Math.random() * 1000));
+  const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (messages.length > 0) {
+    const timer = window.setInterval(() => {
+      setTimeCtx(getLocalTimeContext());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const dynamicCopy = useMemo(
+    () => pickDynamicHomeCopy(userName, timeCtx.period, greetingSeed),
+    [greetingSeed, timeCtx.period, userName],
+  );
+
+  useEffect(() => {
+    if (messages.length > 0 || pendingActions.length > 0) {
       messagesEndRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "end",
       });
     }
-  }, [messages, isStreaming]);
+  }, [messages, pendingActions, isStreaming]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,33 +98,51 @@ export function HomeHubView({
     void sendMessage(trimmed);
   }
 
-  const orbState: OrbState = waitingFirstToken ? "thinking" : "idle";
+  const orbState: OrbState =
+    waitingFirstToken || resolvingActionId !== null ? "thinking" : "idle";
   const suggestions =
     echoAgent?.suggestions.slice(0, 3) ?? DEFAULT_HOME_SUGGESTIONS;
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-10">
-      {/* Centered Hub Orb + Greeting */}
-      <section className="mx-auto flex w-full max-w-3xl flex-col items-center pt-2 text-center">
+    <div className="flex flex-1 flex-col justify-center gap-12">
+      {/* Centered Hub Orb + Dynamic Greeting + Timezone */}
+      <section className="mx-auto flex w-full max-w-4xl flex-col items-center pt-2 text-center">
         <Orb variant="hub" state={orbState} size="lg" className="mb-7" />
 
-        <h2 className="font-display max-w-2xl text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
-          Hi {userName ?? "there"}, what would you like to do today?
+        <div className="mb-4 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-1.5 text-xs font-medium text-[var(--text-muted)] backdrop-blur-md sm:text-sm">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full"
+            style={{
+              background:
+                "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
+            }}
+          />
+          <span>{timeCtx.timeZone}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-semibold text-[var(--text)]">
+            {timeCtx.formattedTime}
+          </span>
+          {timeCtx.shortZone && <span>({timeCtx.shortZone})</span>}
+        </div>
+
+        <h2 className="font-display max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight text-[var(--text)] sm:text-5xl">
+          {dynamicCopy.headline}
         </h2>
-        <p className="mt-3 max-w-lg text-base text-[var(--text-muted)]">
-          Ask Woicly anything right here, or pick a specialized assistant below.
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
+          {dynamicCopy.subtitle}
         </p>
 
         {missingAgentId && !agentsLoading && (
-          <p className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-300">
+          <p className="mt-5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-5 py-2.5 text-sm text-amber-300 sm:text-base">
             Assistant &ldquo;{missingAgentId}&rdquo; was not found.
           </p>
         )}
       </section>
 
       {/* Direct Home Chat (Echo) */}
-      <section className="mx-auto w-full max-w-3xl">
-        <div className="theme-transition rounded-3xl border border-[var(--border)] bg-[var(--surface)]/85 p-4 shadow-lg backdrop-blur-xl sm:p-6">
+      <section className="mx-auto w-full max-w-4xl">
+        <div className="theme-transition rounded-3xl border border-[var(--border)] bg-[var(--surface)]/85 p-5 shadow-lg backdrop-blur-xl sm:p-8">
           {/* Chat Header Controls */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -182,31 +221,41 @@ export function HomeHubView({
 
           {/* Suggestion Chips (when empty) or Messages */}
           {loadingMessages ? (
-            <div className="py-8 text-center text-sm text-[var(--text-muted)]">
+            <div className="py-10 text-center text-base text-[var(--text-muted)]">
               Loading conversation...
             </div>
-          ) : messages.length === 0 ? (
-            <div className="mb-4 flex flex-wrap items-center justify-center gap-2 pt-1">
+          ) : messages.length === 0 && pendingActions.length === 0 ? (
+            <div className="mb-5 flex flex-wrap items-center justify-center gap-2.5 pt-2">
               {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
                   disabled={isStreaming}
                   onClick={() => void sendMessage(suggestion)}
-                  className="theme-transition min-h-10 cursor-pointer rounded-full border border-[var(--border)] bg-[var(--bg)]/75 px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:-translate-y-0.5 hover:border-white/25 disabled:cursor-default disabled:opacity-40 sm:text-sm"
+                  className="theme-transition min-h-11 cursor-pointer rounded-full border border-[var(--border)] bg-[var(--bg)]/75 px-5 py-2 text-sm font-medium text-[var(--text)] hover:-translate-y-0.5 hover:border-white/25 disabled:cursor-default disabled:opacity-40 sm:text-base"
                 >
                   {suggestion}
                 </button>
               ))}
             </div>
           ) : (
-            <div className="mb-4 max-h-[360px] space-y-3.5 overflow-y-auto pr-1">
+            <div className="mb-5 max-h-[460px] space-y-4 overflow-y-auto pr-1">
               <ChatMessageBubbles
                 messages={messages}
                 isStreaming={isStreaming}
                 streamingBubbleId={streamingBubbleId}
                 statusMessage={statusMessage}
               />
+              {pendingActions.map((action) => (
+                <ConfirmActionCard
+                  key={action.id}
+                  action={action}
+                  busy={resolvingActionId === action.id}
+                  error={actionErrors[action.id]}
+                  onConfirm={confirmPendingAction}
+                  onCancel={cancelPendingAction}
+                />
+              ))}
               <div ref={messagesEndRef} />
             </div>
           )}
@@ -230,15 +279,15 @@ export function HomeHubView({
           )}
 
           {/* Home Chat Input */}
-          <form onSubmit={handleSubmit} className="flex items-center gap-2.5">
+          <form onSubmit={handleSubmit} className="flex items-center gap-3">
             <input
               type="text"
               value={inputText}
               onChange={(event) => setInputText(event.target.value)}
               disabled={isStreaming}
               maxLength={2000}
-              placeholder="Ask Woicly anything..."
-              className="min-h-12 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-4 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand-1)] focus:outline-none disabled:cursor-default disabled:opacity-45"
+              placeholder="Ask Woicly anything or tell me what to save..."
+              className="min-h-14 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand-1)] focus:outline-none disabled:cursor-default disabled:opacity-45"
             />
 
             <button
@@ -246,7 +295,7 @@ export function HomeHubView({
               disabled={isStreaming || !inputText.trim()}
               aria-label="Send message"
               title="Send message"
-              className="theme-transition inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
+              className="theme-transition inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
               style={{
                 background:
                   "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
@@ -273,7 +322,7 @@ export function HomeHubView({
               aria-disabled="true"
               title="Voice is coming soon"
               aria-label="Voice is coming soon"
-              className="inline-flex h-12 w-12 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
+              className="inline-flex h-14 w-14 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
             >
               <svg
                 aria-hidden="true"
@@ -334,13 +383,13 @@ export function HomeHubView({
         )}
 
         {!agentsLoading && !agentsError && specializedAgents.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {specializedAgents.map((agent, index) => (
               <button
                 key={agent.id}
                 type="button"
                 onClick={() => onSelectAgent(agent.id)}
-                className="stagger-item theme-transition group flex min-h-32 cursor-pointer items-start gap-4 rounded-3xl border p-6 text-left backdrop-blur-md hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className="stagger-item theme-transition group flex min-h-36 cursor-pointer items-start gap-4 rounded-3xl border p-6 text-left backdrop-blur-md hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:p-7"
                 style={{
                   animationDelay: `${index * 70}ms`,
                   borderColor: `color-mix(in srgb, ${agent.accent} 32%, var(--border))`,
@@ -357,7 +406,7 @@ export function HomeHubView({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-display truncate text-base font-bold text-[var(--text)]">
+                    <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
                       {agent.name}
                     </h4>
                     <span
@@ -369,7 +418,7 @@ export function HomeHubView({
                     />
                   </div>
 
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
                     {agent.tagline}
                   </p>
 

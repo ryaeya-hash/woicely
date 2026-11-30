@@ -7,7 +7,7 @@
   "orb": "radial-gradient(circle at 35% 35%, #9e7bff, #6230E0 55%, #36D69E 100%)",
   "systemPrompt": "prompt.md",
   "languages": ["en"],
-  "tools": [],
+  "tools": ["save_note", "list_notes"],
   "mode": "chat",
   "greeting": "Hi! I'm Woicly, your everyday assistant. Ask me anything, or tell me what you're trying to get done.",
   "suggestions": [

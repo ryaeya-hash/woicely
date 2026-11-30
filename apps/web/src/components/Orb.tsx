@@ -11,13 +11,13 @@ interface OrbProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<OrbProps["size"]>, string> = {
-  sm: "h-11 w-11",
-  md: "h-20 w-20",
-  lg: "h-32 w-32",
+  sm: "h-12 w-12",
+  md: "h-24 w-24",
+  lg: "h-36 w-36 sm:h-40 sm:w-40",
 };
 
 /**
- * Reusable glassy gradient orb with idle, listening, and thinking states.
+ * Reusable 3D satin-matte luminous sphere orb with idle, listening, and thinking states.
  */
 export function Orb({
   state = "idle",
@@ -30,18 +30,18 @@ export function Orb({
   const isHub = variant === "hub";
 
   const baseBackground = isHub
-    ? "radial-gradient(circle at 30% 28%, rgba(255,255,255,0.45), transparent 45%), linear-gradient(160deg, var(--hub-from) 0%, #4b7cf3 48%, var(--hub-to) 100%)"
-    : orbBackground
-      ? orbBackground
-      : colors
-        ? `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.5), transparent 48%), linear-gradient(145deg, ${colors[0]}, ${colors[1]})`
-        : "radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), transparent 48%), linear-gradient(145deg, var(--accent), var(--accent-2))";
+    ? "linear-gradient(150deg, var(--hub-from) 0%, #5875f2 48%, var(--hub-to) 100%)"
+    : colors
+      ? `linear-gradient(148deg, ${colors[0]} 0%, ${colors[1]} 100%)`
+      : orbBackground
+        ? orbBackground
+        : "linear-gradient(148deg, var(--accent) 0%, var(--accent-2) 100%)";
 
   const glowColor = isHub
-    ? "rgba(100, 37, 230, 0.28)"
+    ? "rgba(98, 48, 224, 0.34)"
     : colors
-      ? `${colors[0]}44`
-      : "color-mix(in srgb, var(--accent) 32%, transparent)";
+      ? `${colors[0]}48`
+      : "color-mix(in srgb, var(--accent) 34%, transparent)";
 
   const stateClass =
     state === "listening"
@@ -84,37 +84,40 @@ export function Orb({
         </>
       )}
 
-      {/* Main glassy sphere (morphs into abstract liquid shape while thinking) */}
+      {/* Main velvety 3D satin sphere (morphs smoothly while thinking) */}
       <div
         className={`theme-transition relative h-full w-full overflow-hidden ${stateClass}`}
         style={{
           borderRadius: state === "thinking" ? undefined : "9999px",
           background: baseBackground,
-          boxShadow: `0 14px 34px -8px ${glowColor}, inset 0 2px 6px rgba(255,255,255,0.45), inset 0 -6px 14px rgba(0,0,0,0.22)`,
+          boxShadow: `0 22px 54px -12px ${glowColor}, 0 0 28px -8px ${glowColor}, inset 0 -10px 22px rgba(4, 4, 16, 0.34)`,
         }}
       >
-        {/* Gentle inner fluid color drift */}
+        {/* Gentle inner color drift */}
         <div
           aria-hidden="true"
-          className="orb-color-flow pointer-events-none absolute inset-0 rounded-[inherit] opacity-75"
+          className="orb-color-flow pointer-events-none absolute inset-0 rounded-[inherit] opacity-65"
           style={{
             background: isHub
-              ? "radial-gradient(circle at 35% 35%, var(--brand-1), transparent 62%), radial-gradient(circle at 70% 70%, var(--brand-3), transparent 60%)"
+              ? "radial-gradient(circle at 38% 36%, var(--brand-1), transparent 64%), radial-gradient(circle at 68% 70%, var(--brand-3), transparent 62%)"
               : colors
-                ? `radial-gradient(circle at 35% 35%, ${colors[0]}, transparent 62%), radial-gradient(circle at 70% 70%, ${colors[1]}, transparent 60%)`
-                : "radial-gradient(circle at 35% 35%, var(--accent), transparent 62%), radial-gradient(circle at 70% 70%, var(--accent-2), transparent 60%)",
+                ? `radial-gradient(circle at 38% 36%, ${colors[0]}, transparent 64%), radial-gradient(circle at 68% 70%, ${colors[1]}, transparent 62%)`
+                : "radial-gradient(circle at 38% 36%, var(--accent), transparent 64%), radial-gradient(circle at 68% 70%, var(--accent-2), transparent 62%)",
             mixBlendMode: "soft-light",
           }}
         />
 
-        {/* Apple Siri-style overlapping luminous fluid waves while thinking */}
+        {/* Overlapping luminous waves while thinking */}
         {state === "thinking" && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
             <div
               className="siri-wave-1 absolute -inset-2 rounded-full"
               style={{
                 background: isHub
-                  ? "radial-gradient(ellipse 68% 48% at 45% 50%, rgba(160, 120, 255, 0.9), transparent 72%)"
+                  ? "radial-gradient(ellipse 68% 48% at 45% 50%, rgba(160, 120, 255, 0.88), transparent 72%)"
                   : colors
                     ? `radial-gradient(ellipse 68% 48% at 45% 50%, ${colors[0]}, transparent 72%)`
                     : "radial-gradient(ellipse 68% 48% at 45% 50%, var(--accent), transparent 72%)",
@@ -126,7 +129,7 @@ export function Orb({
               className="siri-wave-2 absolute -inset-2 rounded-full"
               style={{
                 background: isHub
-                  ? "radial-gradient(ellipse 66% 46% at 55% 50%, rgba(54, 214, 158, 0.9), transparent 72%)"
+                  ? "radial-gradient(ellipse 66% 46% at 55% 50%, rgba(54, 214, 158, 0.88), transparent 72%)"
                   : colors
                     ? `radial-gradient(ellipse 66% 46% at 55% 50%, ${colors[1]}, transparent 72%)`
                     : "radial-gradient(ellipse 66% 46% at 55% 50%, var(--accent-2), transparent 72%)",
@@ -138,7 +141,7 @@ export function Orb({
               className="siri-wave-3 absolute inset-2 rounded-full"
               style={{
                 background:
-                  "radial-gradient(ellipse 60% 42% at 50% 50%, rgba(255, 255, 255, 0.85), transparent 72%)",
+                  "radial-gradient(ellipse 60% 42% at 50% 50%, rgba(255, 255, 255, 0.82), transparent 72%)",
                 mixBlendMode: "screen",
                 filter: "blur(6px)",
               }}
@@ -146,13 +149,23 @@ export function Orb({
           </div>
         )}
 
-        {/* Specular glass reflection */}
+        {/* Diffused matte-satin top-left studio lighting */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit]"
           style={{
             background:
-              "radial-gradient(circle at 32% 24%, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.14) 32%, transparent 62%)",
+              "radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.16) 36%, rgba(255, 255, 255, 0) 68%)",
+          }}
+        />
+
+        {/* Velvety bottom-right spherical depth shadow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{
+            background:
+              "radial-gradient(circle at 74% 78%, rgba(4, 4, 14, 0.42) 0%, rgba(4, 4, 14, 0.14) 40%, transparent 74%)",
           }}
         />
       </div>

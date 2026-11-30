@@ -18,13 +18,55 @@ export interface ConversationSummary {
   updated_at: string;
 }
 
+export interface ActionFieldSchema {
+  name: string;
+  label: string;
+  type: "string" | "number" | "integer" | "boolean";
+  required: boolean;
+  description: string | null;
+}
+
+export type PendingActionStatus =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "expired"
+  | "failed";
+
+export interface PendingAction {
+  id: number;
+  agent_id: string;
+  conversation_id: number;
+  tool_name: string;
+  title: string;
+  arguments: Record<string, unknown>;
+  fields: ActionFieldSchema[];
+  status: PendingActionStatus;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  expires_at: string;
+}
+
 export interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
+  pending_actions?: PendingAction[];
 }
 
 export interface ChatDonePayload {
   conversation: ConversationSummary;
   user_message: ChatMessage;
+  assistant_message: ChatMessage;
+}
+
+export interface ChatPendingActionPayload {
+  conversation: ConversationSummary;
+  user_message: ChatMessage;
+  assistant_message: ChatMessage | null;
+  action: PendingAction;
+}
+
+export interface ActionResolutionResponse {
+  action: PendingAction;
   assistant_message: ChatMessage;
 }
 
@@ -103,6 +145,42 @@ export async function deleteConversation(
   });
 }
 
+export async function fetchAction(
+  token: string,
+  actionId: number,
+): Promise<PendingAction> {
+  return authFetchJson<PendingAction>(`/actions/${actionId}`, token);
+}
+
+export async function confirmAction(
+  token: string,
+  actionId: number,
+  editedArguments?: Record<string, unknown>,
+): Promise<ActionResolutionResponse> {
+  return authFetchJson<ActionResolutionResponse>(
+    `/actions/${actionId}/confirm`,
+    token,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        editedArguments ? { arguments: editedArguments } : {},
+      ),
+    },
+  );
+}
+
+export async function cancelAction(
+  token: string,
+  actionId: number,
+): Promise<ActionResolutionResponse> {
+  return authFetchJson<ActionResolutionResponse>(
+    `/actions/${actionId}/cancel`,
+    token,
+    { method: "POST" },
+  );
+}
+
 export async function streamChatMessage(params: {
   token: string;
   agentId: string;
@@ -112,6 +190,7 @@ export async function streamChatMessage(params: {
   onMeta?: (meta: { conversation_id: number; title: string }) => void;
   onStatus?: (status: string) => void;
   onDelta: (text: string) => void;
+  onPendingAction?: (payload: ChatPendingActionPayload) => void;
   onDone: (payload: ChatDonePayload) => void;
 }): Promise<void> {
   let response: Response;
@@ -198,6 +277,11 @@ export async function streamChatMessage(params: {
           ? parsed.detail
           : "Unable to generate a response.",
       );
+    } else if (eventName === "pending_action") {
+      completed = true;
+      if (params.onPendingAction) {
+        params.onPendingAction(parsed as unknown as ChatPendingActionPayload);
+      }
     } else if (eventName === "done") {
       completed = true;
       params.onDone(parsed as unknown as ChatDonePayload);

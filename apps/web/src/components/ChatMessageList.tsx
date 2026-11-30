@@ -144,7 +144,7 @@ export function ChatMessageBubbles({
             className={`flex ${isUser ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap sm:max-w-[75%] ${
+              className={`max-w-[85%] rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed whitespace-pre-wrap sm:max-w-[78%] sm:text-base ${
                 isUser
                   ? "rounded-br-md text-white shadow-sm"
                   : "rounded-bl-md border border-[var(--border)] bg-[var(--bg)]/75 text-[var(--text)] backdrop-blur-md"
@@ -159,7 +159,7 @@ export function ChatMessageBubbles({
               }
             >
               {isThinkingEmpty ? (
-                <span className="inline-flex items-center text-xs font-medium text-[var(--text-muted)]">
+                <span className="inline-flex items-center text-sm font-medium text-[var(--text-muted)]">
                   <span>{activeThinkingText}</span>
                   <DisintegratedCursor />
                 </span>

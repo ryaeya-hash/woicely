@@ -14,10 +14,11 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from apps.api import models  # noqa: E402, F401
+from apps.api.actions import router as actions_router  # noqa: E402
 from apps.api.auth import get_current_user, router as auth_router  # noqa: E402
 from apps.api.chat import router as chat_router  # noqa: E402
 from apps.api.models import User  # noqa: E402
-from apps.api.registry import DEFAULT_AGENTS_DIR, router as agents_router, scan_agents  # noqa: E402
+from apps.api.registry import DEFAULT_AGENTS_DIR, router as agents_router, scan_agent_bundles  # noqa: E402
 from core.config import get_settings  # noqa: E402
 from core.database import init_db  # noqa: E402
 from core.llm_client import check_llm_health  # noqa: E402
@@ -40,10 +41,14 @@ class LLMHealthResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Initialize database tables and scan agent manifests on startup."""
-    init_db()
+    """Initialize database tables (including per-agent models) on startup."""
     agents_dir: Path = getattr(application.state, "agents_dir", DEFAULT_AGENTS_DIR)
-    application.state.agents = scan_agents(agents_dir)
+    if not getattr(application.state, "agents_scanned", False):
+        bundles = scan_agent_bundles(agents_dir)
+        application.state.agents = [b.manifest for b in bundles]
+        application.state.agent_tools = {b.manifest.id: b.tools for b in bundles}
+        application.state.agents_scanned = True
+    init_db()
     yield
 
 
@@ -61,8 +66,12 @@ def create_app(agents_dir: Path | None = None) -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
-    application.state.agents_dir = agents_dir or DEFAULT_AGENTS_DIR
-    application.state.agents = scan_agents(application.state.agents_dir)
+    resolved_agents_dir = agents_dir or DEFAULT_AGENTS_DIR
+    bundles = scan_agent_bundles(resolved_agents_dir)
+    application.state.agents_dir = resolved_agents_dir
+    application.state.agents = [b.manifest for b in bundles]
+    application.state.agent_tools = {b.manifest.id: b.tools for b in bundles}
+    application.state.agents_scanned = True
 
     application.add_middleware(
         CORSMiddleware,
@@ -75,6 +84,15 @@ def create_app(agents_dir: Path | None = None) -> FastAPI:
     application.include_router(auth_router)
     application.include_router(agents_router)
     application.include_router(chat_router)
+    application.include_router(actions_router)
+
+    for bundle in bundles:
+        if bundle.router is not None:
+            application.include_router(
+                bundle.router,
+                prefix=f"/agents/{bundle.manifest.id}",
+                tags=[f"agent:{bundle.manifest.id}"],
+            )
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     def health_check() -> HealthResponse:

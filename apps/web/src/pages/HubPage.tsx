@@ -15,6 +15,7 @@ import {
   getToken,
   type AgentSummary,
 } from "../lib/auth";
+import { getLocalTimeContext } from "../lib/timeGreeting";
 
 type ConnectionState =
   | { kind: "loading" }
@@ -38,6 +39,14 @@ export function HubPage({ section = "hub" }: HubPageProps) {
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const [agentsLoading, setAgentsLoading] = useState(true);
   const [agentsError, setAgentsError] = useState<string | null>(null);
+  const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setTimeCtx(getLocalTimeContext());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -210,8 +219,8 @@ export function HubPage({ section = "hub" }: HubPageProps) {
             />
           </div>
 
-          <div className="relative flex items-center justify-between px-4 py-3 md:px-8">
-            <div className="flex items-center gap-3">
+          <div className="relative flex items-center justify-between px-5 py-4 md:px-10">
+            <div className="flex items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
@@ -234,20 +243,30 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                 <BrandLogo size="sm" />
               </div>
 
-              <h1 className="font-display text-lg font-bold tracking-tight text-[var(--text)]">
+              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text)] sm:text-2xl">
                 {pageTitle}
               </h1>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <span
+                title={`Detected browser timezone: ${timeCtx.timeZone}`}
+                className="theme-transition hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-muted)] md:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                <span>{timeCtx.timeZone}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[var(--text)]">{timeCtx.formattedTime}</span>
+                {timeCtx.shortZone && <span>({timeCtx.shortZone})</span>}
+              </span>
               {connection.kind === "error" && (
-                <span className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-400">
+                <span className="inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/10 px-3.5 py-1.5 text-xs font-medium text-rose-400">
                   <span className="h-2 w-2 rounded-full bg-rose-500" />
                   API unreachable
                 </span>
               )}
               {showDevConnectedPill && (
-                <span className="theme-transition hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:inline-flex">
+                <span className="theme-transition hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:inline-flex">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   {connection.message}
                 </span>
@@ -261,7 +280,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
         <main className="relative flex w-full flex-1 flex-col overflow-hidden">
           {!isSettings && !selectedAgent && <HomeWaveBackdrop />}
 
-          <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 py-10 md:px-10 md:py-12">
+          <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 md:px-12 md:py-14">
             {isSettings ? (
               <SettingsView user={user} onLogout={handleLogout} />
             ) : !selectedAgent ? (
