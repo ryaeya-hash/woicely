@@ -19,6 +19,8 @@ import {
   registerAgentVoiceService,
   unregisterAgentVoiceService,
 } from "../src/voice/index.ts";
+import { getNestaCopy } from "../src/components/nestaI18n.ts";
+import { getDefaultAgentId, setDefaultAgentId } from "../src/lib/defaultAgent.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,6 +36,7 @@ interface BundleExports {
       gradient: string[];
       orb: string;
       languages: string[];
+      audienceTag?: string | null;
       greeting: string;
       suggestions: string[];
       voice?: {
@@ -128,7 +131,7 @@ async function loadLockedAgentScreenForTest(): Promise<BundleExports> {
       `${pathToFileURL(outfile).href}?t=${Date.now()}`
     )) as BundleExports;
   } finally {
-    await unlink(outfile).catch(() => {});
+    await unlink(outfile).catch(() => { });
   }
 }
 
@@ -160,9 +163,9 @@ describe("Locked agent screen & voice autoplay gate", () => {
   it("renders identical DOM structure for differently coloured assistants", async () => {
     const prevWindow = (globalThis as Record<string, unknown>).window;
     (globalThis as Record<string, unknown>).window = {
-      SpeechRecognition: class {},
+      SpeechRecognition: class { },
       location: { protocol: "https:", hostname: "localhost" },
-      addEventListener: () => {},
+      addEventListener: () => { },
     };
 
     try {
@@ -269,9 +272,9 @@ describe("Locked agent screen & voice autoplay gate", () => {
   it("allows per-agent custom mic UI, animated micVariant, and custom VoiceService", async () => {
     const prevWindow = (globalThis as Record<string, unknown>).window;
     (globalThis as Record<string, unknown>).window = {
-      SpeechRecognition: class {},
+      SpeechRecognition: class { },
       location: { protocol: "https:", hostname: "localhost" },
-      addEventListener: () => {},
+      addEventListener: () => { },
     };
 
     const { LockedAgentScreen, registerAgentMic, unregisterAgentMic } =
@@ -356,7 +359,7 @@ describe("Locked agent screen & voice autoplay gate", () => {
             u.onstart?.();
             u.onend?.();
           },
-          cancel: () => {},
+          cancel: () => { },
         },
       });
       customSynth.speak("Hello!", "en", undefined, {
@@ -368,6 +371,69 @@ describe("Locked agent screen & voice autoplay gate", () => {
       assert.equal(spokenUtterances[0]?.voice?.name, "Microsoft Heera");
       assert.equal(spokenUtterances[0]?.pitch, 1.25);
       assert.equal(spokenUtterances[0]?.rate, 1.05);
+
+      const nestaHtml = renderToStaticMarkup(
+        React.createElement(LockedAgentScreen, {
+          userName: "Asha",
+          agent: {
+            id: "nesta",
+            name: "Nesta",
+            tagline:
+              "Nesta is your family & elderly care companion for automatic check-ins, caregiver-set reminders, alerts, and SOS.",
+            accent: "#0e7490",
+            gradient: ["#45e9f6", "#f1d62f"],
+            orb: "linear-gradient(180deg, #45e9f6 0%, #8ee19a 52%, #f1d62f 100%)",
+            languages: ["en", "hi", "mr"],
+            audienceTag: "Mostly for Elders",
+            greeting: "I'm Nesta, your family care companion. How are you feeling right now?",
+            suggestions: [
+              "What reminders did family set for me?",
+              "Connect my caregiver via Gmail",
+              "Review my check-in history",
+            ],
+            voice: {
+              rate: 1.0,
+              pitch: 1.04,
+              preferredVoice: "Aria",
+              micVariant: "custom",
+            },
+          },
+        }),
+      );
+      assert.match(nestaHtml, /data-agent-mic="nesta"/);
+      assert.match(nestaHtml, /data-kit="nesta-care-panel"/);
+      assert.match(nestaHtml, /Mostly for Elders/);
+      assert.match(nestaHtml, /SOS EMERGENCY/);
+      assert.match(nestaHtml, /हिन्दी/);
+      assert.match(nestaHtml, /मराठी/);
+      assert.match(nestaHtml, /Make Nesta my Default Startup Screen/);
+      assert.match(nestaHtml, /Screen Stay-Awake/);
+      assert.match(nestaHtml, /Talk to Nesta/);
+      assert.match(nestaHtml, />Data</);
+
+      const hiCopy = getNestaCopy("hi");
+      const mrCopy = getNestaCopy("mr");
+      assert.match(hiCopy.audienceTag, /मुख्य रूप से बुजुर्गों के लिए/);
+      assert.match(hiCopy.sosButton, /आपातकालीन मदद/);
+      assert.match(mrCopy.audienceTag, /मुख्यतः ज्येष्ठांसाठी/);
+      assert.match(mrCopy.sosButton, /तात्काळ मदत/);
+
+      // Test default startup agent storage
+      const storage = new Map<string, string>();
+      ((globalThis as Record<string, unknown>).window as Record<string, unknown>).localStorage = {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          storage.set(k, v);
+        },
+        removeItem: (k: string) => {
+          storage.delete(k);
+        },
+      };
+      assert.equal(getDefaultAgentId(), null);
+      setDefaultAgentId("nesta");
+      assert.equal(getDefaultAgentId(), "nesta");
+      setDefaultAgentId(null);
+      assert.equal(getDefaultAgentId(), null);
     } finally {
       unregisterAgentMic("custom_chef");
       unregisterAgentVoiceService("custom_chef");

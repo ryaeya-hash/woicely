@@ -11,6 +11,8 @@ import {
 import { ChatVoiceComposer } from "./ChatVoiceComposer";
 import { ConfirmActionCard } from "./ConfirmActionCard";
 import { MemoryPanel } from "./MemoryPanel";
+import { NestaCarePanel } from "./NestaCarePanel";
+import { getNestaCopy } from "./nestaI18n";
 import { Orb, type OrbState } from "./Orb";
 
 interface AgentChatViewProps {
@@ -97,10 +99,23 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
   speakStreamRef.current = voice.speakStreamSentence;
 
   const firstName = extractFirstName(userName);
-  const personalGreeting = firstName
-    ? `Hi ${firstName}, how are you?`
-    : "Hi there, how are you?";
-  const fullSpokenGreeting = `${personalGreeting} ${agent.greeting}`;
+  const isNesta = agent.id === "nesta";
+  const nestaCopy = isNesta ? getNestaCopy(voice.voiceLang) : null;
+  const personalGreeting = nestaCopy
+    ? nestaCopy.personalGreeting(firstName)
+    : firstName
+      ? `Hi ${firstName}, how are you?`
+      : "Hi there, how are you?";
+  const displayedTagline = nestaCopy ? nestaCopy.tagline : agent.tagline;
+  const displayedGreeting = nestaCopy ? nestaCopy.agentGreeting : agent.greeting;
+  const displayedSuggestions = nestaCopy
+    ? nestaCopy.suggestions
+    : agent.suggestions.slice(0, 3);
+  const hearItLabel = nestaCopy ? nestaCopy.hearIt : "Hear it";
+  const displayedAudienceTag = nestaCopy
+    ? nestaCopy.audienceTag
+    : agent.audienceTag;
+  const fullSpokenGreeting = `${personalGreeting} ${displayedGreeting}`;
   const showDataTab = hasAgentDataPanel(agent.id);
 
   useEffect(() => {
@@ -112,13 +127,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
   }, [agent.id]);
 
   useEffect(() => {
-    if (
-      loadingMessages ||
-      messages.length > 0 ||
-      pendingActions.length > 0 ||
-      voice.isMuted ||
-      !hasUserTapped()
-    ) {
+    if (loadingMessages || voice.isMuted) {
       return;
     }
     const greetingKey = `${agent.id}:${activeConversationId ?? "new"}`;
@@ -126,15 +135,37 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
       return;
     }
     spokenGreetingKeyRef.current = greetingKey;
-    speakReplyRef.current(fullSpokenGreeting);
+    const openingSpeech =
+      messages.length === 0 ? fullSpokenGreeting : personalGreeting;
+    speakReplyRef.current(openingSpeech);
+
+    // If the browser hadn't received a user tap yet and blocked unprompted TTS,
+    // also trigger once on the very next tap anywhere in the app if not speaking.
+    if (!hasUserTapped() && typeof window !== "undefined") {
+      const retryOnFirstGesture = () => {
+        markUserTapped();
+        window.removeEventListener("pointerdown", retryOnFirstGesture, true);
+        if (!voice.isSpeaking && !voice.isMuted) {
+          speakReplyRef.current(openingSpeech);
+        }
+      };
+      window.addEventListener("pointerdown", retryOnFirstGesture, {
+        capture: true,
+        once: true,
+      });
+      return () => {
+        window.removeEventListener("pointerdown", retryOnFirstGesture, true);
+      };
+    }
   }, [
     activeConversationId,
     agent.id,
     fullSpokenGreeting,
     loadingMessages,
     messages.length,
-    pendingActions.length,
+    personalGreeting,
     voice.isMuted,
+    voice.isSpeaking,
   ]);
 
   useEffect(() => {
@@ -190,26 +221,45 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
           <div className="flex items-center gap-5">
             <Orb
               state={orbState}
+              colors={agent.gradient}
               intensity={voice.voiceLevel}
               size="md"
               className="!h-20 !w-20 sm:!h-24 sm:!w-24"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
-                {agent.name}
-              </h2>
-              <p className="mt-1.5 text-base text-[var(--text-muted)]">
-                {agent.tagline}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-display text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+                  {agent.name}
+                </h2>
+                {displayedAudienceTag && (
+                  <span
+                    className={`rounded-full px-3.5 py-1 font-bold text-white shadow-xs ${
+                      isNesta ? "text-base" : "text-xs sm:text-sm"
+                    }`}
+                    style={{ backgroundColor: "var(--accent)" }}
+                  >
+                    {displayedAudienceTag}
+                  </span>
+                )}
+              </div>
+              <p
+                className={`mt-1.5 text-[var(--text-muted)] ${
+                  isNesta ? "text-lg leading-relaxed sm:text-xl" : "text-base"
+                }`}
+              >
+                {displayedTagline}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {agent.languages.map((lang) => (
                   <span
                     key={lang}
-                    className="theme-transition rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase"
+                    className={`theme-transition rounded-full px-3 py-0.5 font-semibold uppercase ${
+                      isNesta ? "text-base" : "text-[11px]"
+                    }`}
                     style={{
-                      color: "var(--accent)",
+                      color: isNesta ? "var(--text)" : "var(--accent)",
                       backgroundColor:
-                        "color-mix(in srgb, var(--accent) 14%, transparent)",
+                        "color-mix(in srgb, var(--accent) 16%, transparent)",
                     }}
                   >
                     {lang}
@@ -226,7 +276,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                 setMemoryOpen((prev) => !prev);
                 setHistoryOpen(false);
               }}
-              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 text-xs font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)]"
+              className={`theme-transition inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)] ${
+                isNesta ? "min-h-12 text-base" : "min-h-10 text-xs"
+              }`}
             >
               <span>Memory</span>
             </button>
@@ -237,13 +289,17 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                 setHistoryOpen((prev) => !prev);
                 setMemoryOpen(false);
               }}
-              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 text-xs font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)]"
+              className={`theme-transition inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)] ${
+                isNesta ? "min-h-12 text-base" : "min-h-10 text-xs"
+              }`}
             >
               <span>Chats</span>
               <span
-                className="rounded-full px-1.5 py-0.5 text-[11px]"
+                className={`rounded-full px-2 py-0.5 ${
+                  isNesta ? "text-base" : "text-[11px]"
+                }`}
                 style={{
-                  color: "var(--accent)",
+                  color: isNesta ? "var(--text)" : "var(--accent)",
                   backgroundColor:
                     "color-mix(in srgb, var(--accent) 16%, transparent)",
                 }}
@@ -259,10 +315,13 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                 setHistoryOpen(false);
               }}
               disabled={isStreaming}
-              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-40"
+              className={`theme-transition inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-40 ${
+                isNesta ? "min-h-12 text-base" : "min-h-10 text-xs"
+              }`}
               style={{
-                background:
-                  "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                background: isNesta
+                  ? "var(--accent)"
+                  : "linear-gradient(135deg, var(--accent), var(--accent-2))",
               }}
             >
               <span>+ New chat</span>
@@ -296,6 +355,15 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
         )}
       </section>
 
+      {agent.id === "nesta" && (
+        <NestaCarePanel
+          userName={userName}
+          voiceLang={voice.voiceLang}
+          onSelectVoiceLang={voice.selectVoiceLang}
+          onSpeak={(text) => voice.speakReply(text)}
+        />
+      )}
+
       {/* Chat Messages / Fixed Data Slot Container */}
       <section
         className="theme-transition flex min-h-[440px] flex-1 flex-col justify-between rounded-3xl border bg-[var(--surface)]/85 p-5 backdrop-blur-xl sm:p-8"
@@ -308,7 +376,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
             <button
               type="button"
               onClick={() => setActiveTab("chat")}
-              className={`theme-transition cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+              className={`theme-transition cursor-pointer rounded-full px-5 py-2 font-semibold ${
+                isNesta ? "min-h-11 text-base" : "text-xs"
+              } ${
                 activeTab === "chat"
                   ? "text-white"
                   : "text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -316,8 +386,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
               style={
                 activeTab === "chat"
                   ? {
-                      background:
-                        "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                      background: isNesta
+                        ? "var(--accent)"
+                        : "linear-gradient(135deg, var(--accent), var(--accent-2))",
                     }
                   : undefined
               }
@@ -327,7 +398,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
             <button
               type="button"
               onClick={() => setActiveTab("data")}
-              className={`theme-transition cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+              className={`theme-transition cursor-pointer rounded-full px-5 py-2 font-semibold ${
+                isNesta ? "min-h-11 text-base" : "text-xs"
+              } ${
                 activeTab === "data"
                   ? "text-white"
                   : "text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -335,8 +408,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
               style={
                 activeTab === "data"
                   ? {
-                      background:
-                        "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                      background: isNesta
+                        ? "var(--accent)"
+                        : "linear-gradient(135deg, var(--accent), var(--accent-2))",
                     }
                   : undefined
               }
@@ -365,15 +439,19 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
               <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                 <p
                   data-kit="agent-greeting"
-                  className="max-w-lg text-base text-[var(--text-muted)] sm:text-lg"
+                  className={`max-w-xl text-[var(--text-muted)] ${
+                    isNesta ? "text-lg sm:text-2xl" : "max-w-lg text-base sm:text-lg"
+                  }`}
                 >
-                  {agent.greeting}
+                  {displayedGreeting}
                 </p>
                 <button
                   type="button"
                   onClick={handleHearGreeting}
                   aria-label="Hear greeting"
-                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  className={`theme-transition inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/80 font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                    isNesta ? "min-h-11 px-4 py-2 text-sm sm:text-base" : "min-h-9 px-3.5 py-1.5 text-xs"
+                  }`}
                 >
                   <svg
                     aria-hidden="true"
@@ -383,18 +461,18 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="h-3.5 w-3.5"
+                    className="h-4 w-4"
                     style={{ color: "var(--accent)" }}
                   >
                     <path d="M11 5 6 9H2v6h4l5 4V5Z" />
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                   </svg>
-                  <span>Hear it</span>
+                  <span>{hearItLabel}</span>
                 </button>
               </div>
 
               <div className="mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-3">
-                {agent.suggestions.slice(0, 3).map((suggestion) => (
+                {displayedSuggestions.slice(0, 3).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
@@ -404,7 +482,9 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
                       voice.interruptSpeech();
                       void sendMessage(suggestion);
                     }}
-                    className="theme-transition min-h-12 cursor-pointer rounded-full border px-5 py-2.5 text-sm font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40 sm:text-base"
+                    className={`theme-transition cursor-pointer rounded-full border px-5 py-2.5 font-medium text-[var(--text)] hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-40 ${
+                      isNesta ? "min-h-14 text-base sm:text-lg" : "min-h-12 text-sm sm:text-base"
+                    }`}
                     style={{
                       borderColor:
                         "color-mix(in srgb, var(--accent) 36%, var(--border))",
@@ -461,6 +541,7 @@ export function AgentChatView({ agent, userName }: AgentChatViewProps) {
         <ChatVoiceComposer
           agentId={agent.id}
           micVariant={agent.voice?.micVariant}
+          accentGradient={isNesta ? "var(--accent)" : undefined}
           inputText={inputText}
           onInputChange={setInputText}
           onSubmit={handleSubmit}

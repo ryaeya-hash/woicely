@@ -211,6 +211,7 @@ class AgentManifest(BaseModel):
     languages: list[str] = Field(..., min_length=1)
     tools: list[str] = Field(default_factory=list)
     mode: Literal["chat", "custom"] = "chat"
+    audienceTag: str | None = Field(default=None, max_length=60)
     greeting: str = Field(default=DEFAULT_GREETING, max_length=240)
     suggestions: list[str] = Field(
         default_factory=lambda: list(DEFAULT_SUGGESTIONS),
@@ -345,6 +346,7 @@ class AgentSummary(BaseModel):
     gradient: list[str]
     orb: str
     languages: list[str]
+    audienceTag: str | None = None
     greeting: str
     suggestions: list[str]
     voice: AgentVoiceConfig | None = None
