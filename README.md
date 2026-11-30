@@ -70,8 +70,9 @@ Run the backend test suite (auth + agent manifest validation) from the repositor
 .\.venv\Scripts\python.exe -m unittest discover -s apps/api/tests -v
 ```
 
-Verify the frontend TypeScript check and production build:
+Verify the frontend voice unit tests, TypeScript check, and production build:
 
 ```powershell
+npm --prefix apps/web test
 npm --prefix apps/web run build
 ```

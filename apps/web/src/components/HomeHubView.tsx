@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useAgentChatContext } from "../context/AgentChatContext";
 import { useAgentChat } from "../hooks/useAgentChat";
+import { useAgentVoice } from "../hooks/useAgentVoice";
 import type { AgentSummary } from "../lib/auth";
 import { getLocalTimeContext, pickDynamicHomeCopy } from "../lib/timeGreeting";
 import {
   ChatMessageBubbles,
   ConversationListPanel,
 } from "./ChatMessageList";
+import { ChatVoiceComposer } from "./ChatVoiceComposer";
 import { ConfirmActionCard } from "./ConfirmActionCard";
+import { MemoryPanel } from "./MemoryPanel";
 import { Orb, type OrbState } from "./Orb";
 
 interface HomeHubViewProps {
@@ -38,6 +42,18 @@ export function HomeHubView({
   missingAgentId,
   onSelectAgent,
 }: HomeHubViewProps) {
+  const { getSession } = useAgentChatContext();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const [greetingSeed] = useState(() => Math.floor(Math.random() * 1000));
+  const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const speakReplyRef = useRef<(text: string) => void>(() => { });
+  const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
+    () => { },
+  );
+
   const {
     conversations,
     historyLoading,
@@ -57,15 +73,37 @@ export function HomeHubView({
     startNewChat,
     removeConversation,
     sendMessage,
+    stopStreaming,
     confirmPendingAction,
     cancelPendingAction,
-  } = useAgentChat({ agentId: "echo", autoLoadLatest: false });
+  } = useAgentChat({
+    agentId: "echo",
+    autoLoadLatest: false,
+    onAssistantReply: (text) => speakReplyRef.current(text),
+    onAssistantSentence: (sentence, isFirst) =>
+      speakStreamRef.current(sentence, isFirst),
+    onPendingActionProposed: () =>
+      speakReplyRef.current("Please check the card and tap Confirm."),
+  });
 
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [inputText, setInputText] = useState("");
-  const [greetingSeed] = useState(() => Math.floor(Math.random() * 1000));
-  const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const hasPendingConfirmation = pendingActions.some(
+    (item) => item.status === "pending",
+  );
+
+  const voice = useAgentVoice({
+    agentId: "echo",
+    manifestLanguages: echoAgent?.languages,
+    isStreaming,
+    hasPendingConfirmation,
+    onInterimTranscript: (text) => setInputText(text),
+    onFinalTranscript: (text) => {
+      setInputText("");
+      void sendMessage(text);
+    },
+  });
+
+  speakReplyRef.current = voice.speakReply;
+  speakStreamRef.current = voice.speakStreamSentence;
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -94,37 +132,32 @@ export function HomeHubView({
     if (!trimmed || isStreaming) {
       return;
     }
+    voice.interruptSpeech();
     setInputText("");
     void sendMessage(trimmed);
   }
 
-  const orbState: OrbState =
-    waitingFirstToken || resolvingActionId !== null ? "thinking" : "idle";
+  const orbState: OrbState = voice.isListening
+    ? "listening"
+    : waitingFirstToken || resolvingActionId !== null
+      ? "thinking"
+      : voice.isSpeaking
+        ? "speaking"
+        : "idle";
   const suggestions =
     echoAgent?.suggestions.slice(0, 3) ?? DEFAULT_HOME_SUGGESTIONS;
 
   return (
     <div className="flex flex-1 flex-col justify-center gap-12">
-      {/* Centered Hub Orb + Dynamic Greeting + Timezone */}
+      {/* Centered Hub Orb + Dynamic Greeting */}
       <section className="mx-auto flex w-full max-w-4xl flex-col items-center pt-2 text-center">
-        <Orb variant="hub" state={orbState} size="lg" className="mb-7" />
-
-        <div className="mb-4 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-1.5 text-xs font-medium text-[var(--text-muted)] backdrop-blur-md sm:text-sm">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 rounded-full"
-            style={{
-              background:
-                "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
-            }}
-          />
-          <span>{timeCtx.timeZone}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-semibold text-[var(--text)]">
-            {timeCtx.formattedTime}
-          </span>
-          {timeCtx.shortZone && <span>({timeCtx.shortZone})</span>}
-        </div>
+        <Orb
+          variant="hub"
+          state={orbState}
+          intensity={voice.voiceLevel}
+          size="lg"
+          className="mb-7"
+        />
 
         <h2 className="font-display max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight text-[var(--text)] sm:text-5xl">
           {dynamicCopy.headline}
@@ -160,11 +193,25 @@ export function HomeHubView({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMemoryOpen((prev) => !prev);
+                  setHistoryOpen(false);
+                }}
+                className="theme-transition inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)]"
+              >
+                <span>Memory</span>
+              </button>
+
               {conversations.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setHistoryOpen((prev) => !prev)}
-                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)]"
+                  onClick={() => {
+                    setHistoryOpen((prev) => !prev);
+                    setMemoryOpen(false);
+                  }}
+                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)]"
                 >
                   <span>Chats</span>
                   <span
@@ -188,7 +235,7 @@ export function HomeHubView({
                     setHistoryOpen(false);
                   }}
                   disabled={isStreaming}
-                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center rounded-xl px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:cursor-default disabled:opacity-40"
+                  className="theme-transition inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:cursor-default disabled:opacity-40"
                   style={{
                     background:
                       "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
@@ -199,6 +246,8 @@ export function HomeHubView({
               )}
             </div>
           </div>
+
+          {memoryOpen && <MemoryPanel agentId="echo" agentName="Woicly" />}
 
           {historyOpen && (
             <div className="mb-4">
@@ -278,68 +327,36 @@ export function HomeHubView({
             </div>
           )}
 
-          {/* Home Chat Input */}
-          <form onSubmit={handleSubmit} className="flex items-center gap-3">
-            <input
-              type="text"
-              value={inputText}
-              onChange={(event) => setInputText(event.target.value)}
-              disabled={isStreaming}
-              maxLength={2000}
-              placeholder="Ask Woicly anything or tell me what to save..."
-              className="min-h-14 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand-1)] focus:outline-none disabled:cursor-default disabled:opacity-45"
-            />
-
-            <button
-              type="submit"
-              disabled={isStreaming || !inputText.trim()}
-              aria-label="Send message"
-              title="Send message"
-              className="theme-transition inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
-              style={{
-                background:
-                  "linear-gradient(135deg, var(--brand-1), var(--brand-3))",
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-              >
-                <path d="M12 19V5" />
-                <path d="m5 12 7-7 7 7" />
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              title="Voice is coming soon"
-              aria-label="Voice is coming soon"
-              className="inline-flex h-14 w-14 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-              >
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                <path d="M12 19v3" />
-              </svg>
-            </button>
-          </form>
+          <ChatVoiceComposer
+            inputText={inputText}
+            onInputChange={setInputText}
+            onSubmit={handleSubmit}
+            placeholder="Ask Woicly anything or tell me what to save..."
+            isStreaming={isStreaming}
+            onStopStreaming={stopStreaming}
+            voiceSupported={voice.voiceSupported}
+            isSecureOrigin={voice.isSecureOrigin}
+            isListening={voice.isListening}
+            isSpeaking={voice.isSpeaking}
+            voiceLevel={voice.voiceLevel}
+            noSoundHeard={voice.noSoundHeard}
+            isMuted={voice.isMuted}
+            autoListen={voice.autoListen}
+            voiceRate={voice.voiceRate}
+            voiceLang={voice.voiceLang}
+            voiceError={voice.voiceError}
+            noVoiceHint={voice.noVoiceHint}
+            onToggleListening={voice.toggleListening}
+            onRetryListening={voice.startListening}
+            onDismissVoiceError={voice.dismissVoiceError}
+            onDismissNoVoiceHint={voice.dismissNoVoiceHint}
+            onSelectVoiceLang={voice.selectVoiceLang}
+            onToggleMute={voice.toggleMute}
+            onToggleAutoListen={voice.toggleAutoListen}
+            onSelectVoiceRate={voice.selectVoiceRate}
+            onInterruptSpeech={voice.interruptSpeech}
+            accentGradient="linear-gradient(135deg, var(--brand-1), var(--brand-3))"
+          />
         </div>
       </section>
 
@@ -384,62 +401,104 @@ export function HomeHubView({
 
         {!agentsLoading && !agentsError && specializedAgents.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {specializedAgents.map((agent, index) => (
-              <button
-                key={agent.id}
-                type="button"
-                onClick={() => onSelectAgent(agent.id)}
-                className="stagger-item theme-transition group flex min-h-36 cursor-pointer items-start gap-4 rounded-3xl border p-6 text-left backdrop-blur-md hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:p-7"
-                style={{
-                  animationDelay: `${index * 70}ms`,
-                  borderColor: `color-mix(in srgb, ${agent.accent} 32%, var(--border))`,
-                  background: `linear-gradient(145deg, color-mix(in srgb, ${agent.gradient[0]} 13%, var(--surface)), color-mix(in srgb, ${agent.gradient[1]} 7%, var(--surface)))`,
-                  boxShadow: `0 12px 30px -20px ${agent.accent}`,
-                }}
-              >
-                <Orb
-                  size="sm"
-                  colors={agent.gradient}
-                  orbBackground={agent.orb}
-                  className="mt-0.5"
-                />
+            {specializedAgents.map((agent, index) => {
+              const agentSession = getSession(agent.id);
+              const isWorking = agentSession.isStreaming;
+              const isReady = !isWorking && agentSession.hasUnreadReply;
+              return (
+                <button
+                  key={agent.id}
+                  type="button"
+                  onClick={() => onSelectAgent(agent.id)}
+                  className="stagger-item theme-transition group flex min-h-36 cursor-pointer items-start gap-4 rounded-3xl border p-6 text-left backdrop-blur-md hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:p-7"
+                  style={{
+                    animationDelay: `${index * 70}ms`,
+                    borderColor: isReady
+                      ? `color-mix(in srgb, ${agent.accent} 65%, var(--border))`
+                      : `color-mix(in srgb, ${agent.accent} 32%, var(--border))`,
+                    background: `linear-gradient(145deg, color-mix(in srgb, ${agent.gradient[0]} 13%, var(--surface)), color-mix(in srgb, ${agent.gradient[1]} 7%, var(--surface)))`,
+                    boxShadow: isReady
+                      ? `0 14px 36px -14px ${agent.accent}`
+                      : `0 12px 30px -20px ${agent.accent}`,
+                  }}
+                >
+                  <Orb
+                    size="sm"
+                    state={isWorking ? "thinking" : "idle"}
+                    colors={agent.gradient}
+                    orbBackground={agent.orb}
+                    className="mt-0.5"
+                  />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
-                      {agent.name}
-                    </h4>
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125"
-                      style={{
-                        background: `linear-gradient(135deg, ${agent.gradient[0]}, ${agent.gradient[1]})`,
-                      }}
-                    />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
+                        {agent.name}
+                      </h4>
+                      {isWorking ? (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            color: agent.accent,
+                            backgroundColor: `color-mix(in srgb, ${agent.accent} 16%, transparent)`,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 animate-pulse rounded-full"
+                            style={{ backgroundColor: agent.accent }}
+                          />
+                          Thinking
+                        </span>
+                      ) : isReady ? (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            color: agent.accent,
+                            backgroundColor: `color-mix(in srgb, ${agent.accent} 22%, transparent)`,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: agent.accent }}
+                          />
+                          Reply ready
+                        </span>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125"
+                          style={{
+                            background: `linear-gradient(135deg, ${agent.gradient[0]}, ${agent.gradient[1]})`,
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
+                      {agent.tagline}
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                      {agent.languages.map((lang) => (
+                        <span
+                          key={lang}
+                          className="rounded-full border px-2.5 py-0.5 text-xs font-medium uppercase"
+                          style={{
+                            borderColor: `color-mix(in srgb, ${agent.accent} 28%, var(--border))`,
+                            color: "var(--text-muted)",
+                            backgroundColor: `color-mix(in srgb, ${agent.accent} 10%, transparent)`,
+                          }}
+                        >
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
-                    {agent.tagline}
-                  </p>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                    {agent.languages.map((lang) => (
-                      <span
-                        key={lang}
-                        className="rounded-full border px-2.5 py-0.5 text-xs font-medium uppercase"
-                        style={{
-                          borderColor: `color-mix(in srgb, ${agent.accent} 28%, var(--border))`,
-                          color: "var(--text-muted)",
-                          backgroundColor: `color-mix(in srgb, ${agent.accent} 10%, transparent)`,
-                        }}
-                      >
-                        {lang}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

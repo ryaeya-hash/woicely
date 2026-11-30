@@ -124,3 +124,24 @@ class PendingAction(Base):
         default=lambda: datetime.now(timezone.utc) + timedelta(minutes=10),
         nullable=False,
     )
+
+
+class AgentMemory(Base):
+    """Per-user persistent memory facts remembered for an AI agent."""
+
+    __tablename__ = "agent_memories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    agent_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    fact: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

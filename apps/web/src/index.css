@@ -53,9 +53,9 @@
   --text-muted: #a1a1aa;
 
   /* Typography */
-  --font-display: "Syne", system-ui, -apple-system, sans-serif;
-  --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 
   /* Default (hub) accent uses the brand gradient; agents override these via JS. */
   --accent: #6230e0;
@@ -661,6 +661,26 @@ body {
   animation: orb-listening 1.35s ease-in-out infinite;
 }
 
+@keyframes orb-speaking {
+  0%,
+  100% {
+    transform: scale(0.99);
+  }
+  25% {
+    transform: scale(1.06);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+  75% {
+    transform: scale(1.075);
+  }
+}
+
+.orb-speaking {
+  animation: orb-speaking 0.9s ease-in-out infinite;
+}
+
 .orb-ring {
   animation: orb-ring 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
 }
@@ -812,6 +832,7 @@ body {
   .ly-stroke,
   .orb-idle,
   .orb-listening,
+  .orb-speaking,
   .orb-ring,
   .orb-thinking,
   .siri-wave-1,

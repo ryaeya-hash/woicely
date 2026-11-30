@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useAgentChatContext } from "../context/AgentChatContext";
 import type { AgentSummary } from "../lib/auth";
 import { BrandLogo } from "./BrandLogo";
 import { Orb } from "./Orb";
@@ -46,6 +47,8 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
+  const { getSession } = useAgentChatContext();
+  const echoSession = getSession("echo");
   const isHomeActive = activeTarget === "home";
   const isSettingsActive = activeTarget === "settings";
 
@@ -134,7 +137,25 @@ export function Sidebar({
               <path d="M3 10.5 12 3l9 7.5" />
               <path d="M5 9.5V20h14V9.5" />
             </svg>
-            <span>Home</span>
+            <span className="flex-1">Home</span>
+            {!isHomeActive && echoSession.isStreaming && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--text)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--brand-3)]"
+                />
+                Thinking
+              </span>
+            )}
+            {!isHomeActive && !echoSession.isStreaming && echoSession.hasUnreadReply && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-3)]/20 px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-3)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--brand-3)]"
+                />
+                Ready
+              </span>
+            )}
           </button>
 
           <div className="mb-2.5 flex items-center justify-between px-3">
@@ -169,6 +190,7 @@ export function Sidebar({
             <ul className="space-y-1.5">
               {agents.map((agent, index) => {
                 const active = activeTarget === agent.id;
+                const agentSession = getSession(agent.id);
                 return (
                   <li
                     key={agent.id}
@@ -209,6 +231,40 @@ export function Sidebar({
                           {agent.tagline}
                         </p>
                       </div>
+                      {!active && agentSession.isStreaming && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                          style={{
+                            color: agent.accent,
+                            backgroundColor: `color-mix(in srgb, ${agent.accent} 16%, transparent)`,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 animate-pulse rounded-full"
+                            style={{ backgroundColor: agent.accent }}
+                          />
+                          Working
+                        </span>
+                      )}
+                      {!active &&
+                        !agentSession.isStreaming &&
+                        agentSession.hasUnreadReply && (
+                          <span
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              color: agent.accent,
+                              backgroundColor: `color-mix(in srgb, ${agent.accent} 22%, transparent)`,
+                            }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: agent.accent }}
+                            />
+                            Ready
+                          </span>
+                        )}
                       {active && (
                         <span
                           aria-hidden="true"

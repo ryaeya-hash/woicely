@@ -112,9 +112,33 @@ export function ChatMessageBubbles({
   statusMessage,
 }: ChatMessageBubblesProps) {
   const [phraseIndex, setPhraseIndex] = useState(0);
+  const [copiedId, setCopiedId] = useState<string | number | null>(null);
   const isWaitingForFirstToken =
     isStreaming &&
     messages.some((m) => m.id === streamingBubbleId && !m.content);
+
+  async function handleCopyMessage(id: string | number, text: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = text;
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand("copy");
+        document.body.removeChild(helper);
+      }
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === id ? null : current));
+      }, 1800);
+    } catch {
+      // Ignore clipboard write restrictions
+    }
+  }
 
   useEffect(() => {
     if (!isWaitingForFirstToken) {
@@ -137,11 +161,12 @@ export function ChatMessageBubbles({
         const isActivelyPrinting =
           !isUser && isStreaming && msg.id === streamingBubbleId;
         const isThinkingEmpty = isActivelyPrinting && !msg.content;
+        const showCopyButton = !isThinkingEmpty && !isActivelyPrinting && Boolean(msg.content.trim());
 
         return (
           <div
             key={msg.id}
-            className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+            className={`group flex flex-col ${isUser ? "items-end" : "items-start"}`}
           >
             <div
               className={`max-w-[85%] rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed whitespace-pre-wrap sm:max-w-[78%] sm:text-base ${
@@ -176,6 +201,46 @@ export function ChatMessageBubbles({
                 </>
               )}
             </div>
+
+            {showCopyButton && (
+              <button
+                type="button"
+                onClick={() => void handleCopyMessage(msg.id, msg.content)}
+                aria-label="Copy message"
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)] opacity-75 transition-opacity hover:bg-[var(--surface-2)] hover:text-[var(--text)] hover:opacity-100 sm:opacity-60 sm:group-hover:opacity-100"
+              >
+                {copiedId === msg.id ? (
+                  <>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      className="h-3.5 w-3.5 text-emerald-400"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span className="text-emerald-400">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      className="h-3.5 w-3.5"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         );
       })}

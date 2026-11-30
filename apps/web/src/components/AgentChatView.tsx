@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAgentChat } from "../hooks/useAgentChat";
+import { useAgentVoice } from "../hooks/useAgentVoice";
 import type { AgentSummary } from "../lib/auth";
 import {
   ChatMessageBubbles,
   ConversationListPanel,
 } from "./ChatMessageList";
+import { ChatVoiceComposer } from "./ChatVoiceComposer";
 import { ConfirmActionCard } from "./ConfirmActionCard";
+import { MemoryPanel } from "./MemoryPanel";
 import { Orb, type OrbState } from "./Orb";
 
 interface AgentChatViewProps {
@@ -16,6 +19,15 @@ interface AgentChatViewProps {
  * Interactive chat workspace for a specialized agent at /app/agents/:id.
  */
 export function AgentChatView({ agent }: AgentChatViewProps) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const speakReplyRef = useRef<(text: string) => void>(() => {});
+  const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
+    () => {},
+  );
+
   const {
     conversations,
     historyLoading,
@@ -35,16 +47,41 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
     startNewChat,
     removeConversation,
     sendMessage,
+    stopStreaming,
     confirmPendingAction,
     cancelPendingAction,
-  } = useAgentChat({ agentId: agent.id, autoLoadLatest: true });
+  } = useAgentChat({
+    agentId: agent.id,
+    autoLoadLatest: true,
+    onAssistantReply: (text) => speakReplyRef.current(text),
+    onAssistantSentence: (sentence, isFirst) =>
+      speakStreamRef.current(sentence, isFirst),
+    onPendingActionProposed: () =>
+      speakReplyRef.current("Please check the card and tap Confirm."),
+  });
 
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [inputText, setInputText] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const hasPendingConfirmation = pendingActions.some(
+    (item) => item.status === "pending",
+  );
+
+  const voice = useAgentVoice({
+    agentId: agent.id,
+    manifestLanguages: agent.languages,
+    isStreaming,
+    hasPendingConfirmation,
+    onInterimTranscript: (text) => setInputText(text),
+    onFinalTranscript: (text) => {
+      setInputText("");
+      void sendMessage(text);
+    },
+  });
+
+  speakReplyRef.current = voice.speakReply;
+  speakStreamRef.current = voice.speakStreamSentence;
 
   useEffect(() => {
     setHistoryOpen(false);
+    setMemoryOpen(false);
     setInputText("");
   }, [agent.id]);
 
@@ -58,12 +95,18 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
     if (!trimmed || isStreaming) {
       return;
     }
+    voice.interruptSpeech();
     setInputText("");
     void sendMessage(trimmed);
   }
 
-  const orbState: OrbState =
-    waitingFirstToken || resolvingActionId !== null ? "thinking" : "idle";
+  const orbState: OrbState = voice.isListening
+    ? "listening"
+    : waitingFirstToken || resolvingActionId !== null
+      ? "thinking"
+      : voice.isSpeaking
+        ? "speaking"
+        : "idle";
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -85,6 +128,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
           <div className="flex items-center gap-5">
             <Orb
               state={orbState}
+              intensity={voice.voiceLevel}
               size="md"
               className="!h-20 !w-20 sm:!h-24 sm:!w-24"
             />
@@ -116,8 +160,22 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
           <div className="flex items-center gap-2 self-start sm:self-center">
             <button
               type="button"
-              onClick={() => setHistoryOpen((prev) => !prev)}
-              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-2 text-xs font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)]"
+              onClick={() => {
+                setMemoryOpen((prev) => !prev);
+                setHistoryOpen(false);
+              }}
+              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 text-xs font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)]"
+            >
+              <span>Memory</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryOpen((prev) => !prev);
+                setMemoryOpen(false);
+              }}
+              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-2 text-xs font-semibold text-[var(--text)] backdrop-blur-md hover:bg-[var(--surface-2)]"
             >
               <span>Chats</span>
               <span
@@ -139,7 +197,7 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
                 setHistoryOpen(false);
               }}
               disabled={isStreaming}
-              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-40"
+              className="theme-transition inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-40"
               style={{
                 background:
                   "linear-gradient(135deg, var(--accent), var(--accent-2))",
@@ -149,6 +207,12 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
             </button>
           </div>
         </div>
+
+        {memoryOpen && (
+          <div className="relative z-10 mt-5">
+            <MemoryPanel agentId={agent.id} agentName={agent.name} />
+          </div>
+        )}
 
         {historyOpen && (
           <div className="relative z-10 mt-5">
@@ -248,68 +312,35 @@ export function AgentChatView({ agent }: AgentChatViewProps) {
           </div>
         )}
 
-        {/* Composer */}
-        <form onSubmit={handleSubmit} className="mt-5 flex items-center gap-3">
-          <input
-            type="text"
-            value={inputText}
-            onChange={(event) => setInputText(event.target.value)}
-            disabled={isStreaming}
-            maxLength={2000}
-            placeholder={`Message ${agent.name}...`}
-            className="min-h-14 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-5 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none disabled:cursor-default disabled:opacity-45"
-          />
-
-          <button
-            type="submit"
-            disabled={isStreaming || !inputText.trim()}
-            aria-label="Send message"
-            title="Send message"
-            className="theme-transition inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full text-white shadow-sm hover:opacity-95 disabled:cursor-default disabled:opacity-35"
-            style={{
-              background:
-                "linear-gradient(135deg, var(--accent), var(--accent-2))",
-            }}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-            >
-              <path d="M12 19V5" />
-              <path d="m5 12 7-7 7 7" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Voice is coming soon"
-            aria-label="Voice is coming soon"
-            className="inline-flex h-14 w-14 shrink-0 cursor-default items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/50 text-[var(--text-muted)] opacity-35"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-            >
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-              <path d="M12 19v3" />
-            </svg>
-          </button>
-        </form>
+        <ChatVoiceComposer
+          inputText={inputText}
+          onInputChange={setInputText}
+          onSubmit={handleSubmit}
+          placeholder={`Message ${agent.name}...`}
+          isStreaming={isStreaming}
+          onStopStreaming={stopStreaming}
+          voiceSupported={voice.voiceSupported}
+          isSecureOrigin={voice.isSecureOrigin}
+          isListening={voice.isListening}
+          isSpeaking={voice.isSpeaking}
+          voiceLevel={voice.voiceLevel}
+          noSoundHeard={voice.noSoundHeard}
+          isMuted={voice.isMuted}
+          autoListen={voice.autoListen}
+          voiceRate={voice.voiceRate}
+          voiceLang={voice.voiceLang}
+          voiceError={voice.voiceError}
+          noVoiceHint={voice.noVoiceHint}
+          onToggleListening={voice.toggleListening}
+          onRetryListening={voice.startListening}
+          onDismissVoiceError={voice.dismissVoiceError}
+          onDismissNoVoiceHint={voice.dismissNoVoiceHint}
+          onSelectVoiceLang={voice.selectVoiceLang}
+          onToggleMute={voice.toggleMute}
+          onToggleAutoListen={voice.toggleAutoListen}
+          onSelectVoiceRate={voice.selectVoiceRate}
+          onInterruptSpeech={voice.interruptSpeech}
+        />
       </section>
     </div>
   );

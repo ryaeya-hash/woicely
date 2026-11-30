@@ -216,3 +216,39 @@ class ConversationDetail(ConversationSummary):
 
     messages: list[MessageResponse]
     pending_actions: list[PendingActionResponse] = Field(default_factory=list)
+
+
+class MemoryCreateRequest(BaseModel):
+    """Payload for saving a persistent user memory for an agent."""
+
+    agent_id: str = Field(..., min_length=1, max_length=64)
+    fact: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("agent_id")
+    @classmethod
+    def validate_agent(cls, value: str) -> str:
+        """Trim agent_id."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("agent_id is required.")
+        return cleaned
+
+    @field_validator("fact")
+    @classmethod
+    def validate_fact(cls, value: str) -> str:
+        """Trim memory fact and reject blank text."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Memory text cannot be empty.")
+        return cleaned
+
+
+class MemoryResponse(BaseModel):
+    """Public representation of a saved per-agent user memory."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_id: str
+    fact: str
+    created_at: UTCDatetime
