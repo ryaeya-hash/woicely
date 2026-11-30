@@ -18,7 +18,9 @@ from apps.api.actions import router as actions_router  # noqa: E402
 from apps.api.auth import get_current_user, router as auth_router  # noqa: E402
 from apps.api.chat import router as chat_router  # noqa: E402
 from apps.api.memories import router as memories_router  # noqa: E402
+from apps.api.notebloom import router as notebloom_router  # noqa: E402
 from apps.api.models import User  # noqa: E402
+from agents.notebloom import models as notebloom_models  # noqa: E402,F401
 from apps.api.registry import DEFAULT_AGENTS_DIR, router as agents_router, scan_agent_bundles  # noqa: E402
 from core.config import get_settings  # noqa: E402
 from core.database import init_db  # noqa: E402
@@ -87,6 +89,7 @@ def create_app(agents_dir: Path | None = None) -> FastAPI:
     application.include_router(chat_router)
     application.include_router(actions_router)
     application.include_router(memories_router)
+    application.include_router(notebloom_router)
 
     for bundle in bundles:
         if bundle.router is not None:

@@ -7,6 +7,7 @@ import { HomeWaveBackdrop } from "../components/HomeWaveBackdrop";
 import { SettingsView } from "../components/SettingsView";
 import { Sidebar, type ActiveNavTarget } from "../components/Sidebar";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { NoteBloomWorkspace } from "../components/NoteBloomWorkspace";
 import {
   AgentChatProvider,
   useAgentChatContext,
@@ -290,6 +291,8 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                   missingAgentId={agentId && agentId !== "echo" ? agentId : undefined}
                   onSelectAgent={handleSelectAgent}
                 />
+              ) : selectedAgent.id === "notebloom" ? (
+                <NoteBloomWorkspace userName={user?.name} />
               ) : (
                 <LockedAgentScreen agent={selectedAgent} userName={user?.name} />
               )}
