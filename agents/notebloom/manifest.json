@@ -1,0 +1,14 @@
+{
+  "id": "notebloom",
+  "name": "NoteBloom",
+  "tagline": "Speak, shape, and keep your ideas",
+  "accent": "#8b5e3c",
+  "gradient": ["#8b5e3c", "#b78363"],
+  "orb": "radial-gradient(circle at 35% 35%, #f4d7bb, #8b5e3c 70%, #55361f)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en", "hi", "mr"],
+  "tools": [],
+  "mode": "custom",
+  "greeting": "Your thoughts, beautifully organised.",
+  "suggestions": ["Start a voice note", "Organise my notes", "Find a diagram"]
+}
