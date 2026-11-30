@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useAgentChatContext } from "../context/AgentChatContext";
 import { useAgentChat } from "../hooks/useAgentChat";
@@ -49,9 +50,9 @@ export function HomeHubView({
   const [greetingSeed] = useState(() => Math.floor(Math.random() * 1000));
   const [timeCtx, setTimeCtx] = useState(() => getLocalTimeContext());
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const speakReplyRef = useRef<(text: string) => void>(() => { });
+  const speakReplyRef = useRef<(text: string) => void>(() => {});
   const speakStreamRef = useRef<(sentence: string, isFirst: boolean) => void>(
-    () => { },
+    () => {},
   );
 
   const {
@@ -109,6 +110,7 @@ export function HomeHubView({
     const timer = window.setInterval(() => {
       setTimeCtx(getLocalTimeContext());
     }, 30_000);
+
     return () => window.clearInterval(timer);
   }, []);
 
@@ -129,9 +131,11 @@ export function HomeHubView({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = inputText.trim();
+
     if (!trimmed || isStreaming) {
       return;
     }
+
     voice.interruptSpeech();
     setInputText("");
     void sendMessage(trimmed);
@@ -144,6 +148,7 @@ export function HomeHubView({
       : voice.isSpeaking
         ? "speaking"
         : "idle";
+
   const suggestions =
     echoAgent?.suggestions.slice(0, 3) ?? DEFAULT_HOME_SUGGESTIONS;
 
@@ -162,6 +167,7 @@ export function HomeHubView({
         <h2 className="font-display max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight text-[var(--text)] sm:text-5xl">
           {dynamicCopy.headline}
         </h2>
+
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
           {dynamicCopy.subtitle}
         </p>
@@ -295,6 +301,7 @@ export function HomeHubView({
                 streamingBubbleId={streamingBubbleId}
                 statusMessage={statusMessage}
               />
+
               {pendingActions.map((action) => (
                 <ConfirmActionCard
                   key={action.id}
@@ -305,6 +312,7 @@ export function HomeHubView({
                   onCancel={cancelPendingAction}
                 />
               ))}
+
               <div ref={messagesEndRef} />
             </div>
           )}
@@ -315,6 +323,7 @@ export function HomeHubView({
               className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
             >
               <span>{errorMessage}</span>
+
               {failedPrompt && (
                 <button
                   type="button"
@@ -366,6 +375,7 @@ export function HomeHubView({
           <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
             Your assistants
           </h3>
+
           {!agentsLoading && !agentsError && (
             <span className="text-xs text-[var(--text-muted)]">
               {specializedAgents.length} available
@@ -405,6 +415,20 @@ export function HomeHubView({
               const agentSession = getSession(agent.id);
               const isWorking = agentSession.isStreaming;
               const isReady = !isWorking && agentSession.hasUnreadReply;
+
+              const isMyList =
+                agent.id.toLowerCase().includes("todo") ||
+                agent.id.toLowerCase().includes("list") ||
+                agent.name.toLowerCase().includes("my list");
+
+              const orbColors: [string, string] = isMyList
+                ? ["#A8E6A1", "#43A66B"]
+                : agent.gradient;
+
+              const orbBackground = isMyList
+                ? "#E8F7E9"
+                : agent.orb;
+
               return (
                 <button
                   key={agent.id}
@@ -425,8 +449,8 @@ export function HomeHubView({
                   <Orb
                     size="sm"
                     state={isWorking ? "thinking" : "idle"}
-                    colors={agent.gradient}
-                    orbBackground={agent.orb}
+                    colors={orbColors}
+                    orbBackground={orbBackground}
                     className="mt-0.5"
                   />
 
@@ -435,6 +459,7 @@ export function HomeHubView({
                       <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
                         {agent.name}
                       </h4>
+
                       {isWorking ? (
                         <span
                           className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
@@ -470,7 +495,10 @@ export function HomeHubView({
                           aria-hidden="true"
                           className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125"
                           style={{
-                            background: `linear-gradient(135deg, ${agent.gradient[0]}, ${agent.gradient[1]})`,
+                            background: `linear-gradient(135deg, ${orbColors[0]}, ${orbColors[1]})`,
+                            boxShadow: isMyList
+                              ? "0 0 12px rgba(67, 166, 107, 0.4)"
+                              : "none",
                           }}
                         />
                       )}

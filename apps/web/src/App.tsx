@@ -7,6 +7,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SignupPage } from "./pages/SignupPage";
+import { TodoPage } from "./pages/TodoPage";
 
 function LoadingScreen() {
   return (
@@ -95,6 +96,23 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <HubPage section="settings" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/app/todo"
+              element={
+                <ProtectedRoute>
+                  <TodoPage />
+                </ProtectedRoute>
+              }
+            />
+            {/* "My List" in the sidebar goes to /app/agents/todo. Show the planner there. */}
+            <Route
+              path="/app/agents/todo"
+              element={
+                <ProtectedRoute>
+                  <TodoPage />
                 </ProtectedRoute>
               }
             />
