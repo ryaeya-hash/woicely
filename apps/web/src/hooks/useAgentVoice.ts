@@ -24,6 +24,8 @@ interface UseAgentVoiceOptions {
   agentId: string;
   manifestLanguages?: string[];
   voiceConfig?: AgentVoiceConfig | null;
+  /** Optional language override for TTS replies (e.g. Fluencia target translation language). */
+  replyVoiceLang?: string | null;
   isStreaming: boolean;
   /** Disable auto-listen follow-up when a tap-only pending confirmation card is awaiting input. */
   hasPendingConfirmation?: boolean;
@@ -44,6 +46,7 @@ export function useAgentVoice({
   agentId,
   manifestLanguages,
   voiceConfig,
+  replyVoiceLang,
   isStreaming,
   hasPendingConfirmation = false,
   onInterimTranscript,
@@ -84,6 +87,8 @@ export function useAgentVoice({
   const voiceConfigRef = useRef(voiceConfig);
   voiceConfigRef.current = voiceConfig;
   const voiceLangRef = useRef(voiceLang);
+  const replyVoiceLangRef = useRef(replyVoiceLang);
+  replyVoiceLangRef.current = replyVoiceLang;
   const isListeningRef = useRef(isListening);
   const isStreamingRef = useRef(isStreaming);
   const hasPendingConfirmRef = useRef(hasPendingConfirmation);
@@ -384,7 +389,7 @@ export function useAgentVoice({
           warnedNoVoiceLangsRef.current.add(locale);
           const label = getVoiceLanguageLabel(activeLang);
           setNoVoiceHint(
-            `This device has no installed voice for ${label} (${locale}). Showing text replies instead.`,
+            `This device has no installed voice for ${label} (${locale}). For natural Kannada, Hindi, or Marathi voice playback on Windows, open in Microsoft Edge or install the ${label} voice pack.`,
           );
         }
       },
@@ -393,7 +398,7 @@ export function useAgentVoice({
   );
 
   const speakReply = useCallback(
-    (text: string) => {
+    (text: string, overrideLang?: string) => {
       if (isMutedRef.current || !text.trim()) {
         return;
       }
@@ -402,7 +407,7 @@ export function useAgentVoice({
         voiceService.stopListening();
         setIsListening(false);
       }
-      const activeLang = voiceLangRef.current;
+      const activeLang = (overrideLang ?? replyVoiceLangRef.current ?? voiceLangRef.current) as VoiceLangCode;
       const agentVoice = voiceConfigRef.current;
       const effectiveRate = userChangedRateRef.current
         ? voiceRateRef.current
@@ -426,7 +431,7 @@ export function useAgentVoice({
         voiceService.stopListening();
         setIsListening(false);
       }
-      const activeLang = voiceLangRef.current;
+      const activeLang = (replyVoiceLangRef.current ?? voiceLangRef.current) as VoiceLangCode;
       const agentVoice = voiceConfigRef.current;
       const effectiveRate = userChangedRateRef.current
         ? voiceRateRef.current

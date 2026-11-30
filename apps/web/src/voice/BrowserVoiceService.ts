@@ -1,6 +1,7 @@
 /** Web Speech API (SpeechRecognition + speechSynthesis) implementation of VoiceService. */
 
 import { resolveVoiceLocale } from "./languages.ts";
+import { containsKannada, transliterateKannada } from "./kannadaSpeech.ts";
 import { cleanTextForSpeech, splitIntoSentenceChunks } from "./textCleanup.ts";
 import type {
   VoiceDebugEvent,
@@ -148,6 +149,12 @@ export function rankVoiceQuality(voice: VoiceInfo, targetLocale: string): number
     name.includes("neerja") ||
     name.includes("swara") ||
     name.includes("aarohi") ||
+    name.includes("sapna") ||
+    name.includes("gagan") ||
+    name.includes("manohar") ||
+    name.includes("kavya") ||
+    name.includes("shreya") ||
+    name.includes("prabhat") ||
     name.includes("ava") ||
     name.includes("samantha") ||
     name.includes("premium") ||
@@ -531,9 +538,23 @@ export class BrowserVoiceService implements VoiceService {
     const allVoices = this.synthesis.getVoices() ?? [];
     const matchingVoices = this.getVoices(lang);
 
-    // If voices are populated by the browser and none match the chosen language
-    // (common for Marathi on Windows), skip speaking gracefully with a hint.
+    // For Kannada when no native kn-IN voice is installed, transliterate
+    // Kannada script into syllable phonetics and speak via an available
+    // Indian English / Hindi voice instead of failing silently.
     if (allVoices.length > 0 && matchingVoices.length === 0) {
+      if (locale === "kn-IN" || containsKannada(cleaned)) {
+        const phonetic = transliterateKannada(cleaned);
+        const fallbackLang =
+          this.getVoices("en").length > 0
+            ? "en"
+            : this.getVoices("hi").length > 0
+              ? "hi"
+              : null;
+        if (fallbackLang && phonetic) {
+          this.speak(phonetic, fallbackLang, callbacks, options);
+          return;
+        }
+      }
       callbacks.onNoVoice?.(locale);
       if (!this.isSpeaking) {
         callbacks.onEnd?.();
@@ -541,7 +562,11 @@ export class BrowserVoiceService implements VoiceService {
       return;
     }
 
-    const chunks = splitIntoSentenceChunks(cleaned);
+    const speakable =
+      locale !== "kn-IN" && containsKannada(cleaned)
+        ? transliterateKannada(cleaned)
+        : cleaned;
+    const chunks = splitIntoSentenceChunks(speakable);
     if (chunks.length === 0) {
       if (!this.isSpeaking) {
         callbacks.onEnd?.();

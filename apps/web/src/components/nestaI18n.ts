@@ -1,6 +1,6 @@
 import type { VoiceLangCode } from "../voice";
 
-export type NestaUiLang = "en" | "hi" | "mr";
+export type NestaUiLang = "en" | "kn" | "hi" | "mr";
 
 export interface NestaStrings {
   audienceTag: string;
@@ -167,9 +167,56 @@ export const NESTA_COPY: Record<NestaUiLang, NestaStrings> = {
     notificationsTitle: "काळजी निरोप",
     markAllRead: "सर्व वाचले म्हणून चिन्हांकित करा",
   },
+  kn: {
+    audienceTag: "ಮುಖ್ಯವಾಗಿ ಹಿರಿಯರಿಗಾಗಿ",
+    tagline:
+      "ನೆಸ್ಟಾ ನಿಮ್ಮ ಕುಟುಂಬ ಮತ್ತು ಹಿರಿಯರ ಆರೈಕೆ ಸಂಗಾತಿ — ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ವಿಚಾರಣೆ, ಔಷಧಿ ನೆನಪುಗಳು, ಸೂಚನೆಗಳು ಮತ್ತು ತಕ್ಷಣದ ಎಸ್‌ಒಎಸ್ ಸಹಾಯಕ್ಕಾಗಿ.",
+    personalGreeting: (firstName) =>
+      firstName ? `ನಮಸ್ಕಾರ ${firstName}, ಹೇಗಿದ್ದೀರಿ?` : "ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಿ?",
+    agentGreeting:
+      "ನಾನು ನೆಸ್ಟಾ, ನಿಮ್ಮ ಕುಟುಂಬದ ಆರೈಕೆ ಸಂಗಾತಿ. ಈಗ ನಿಮಗೆ ಹೇಗೆ ಅನಿಸುತ್ತಿದೆ?",
+    hearIt: "ಕೇಳಿ",
+    suggestions: [
+      "ಇಂದು ನನಗಾಗಿ ಯಾವ ನೆನಪುಗಳು ಇವೆ?",
+      "ಜಿಮೇಲ್ ಮೂಲಕ ಕುಟುಂಬದವರನ್ನು ಸೇರಿಸಿ",
+      "ನನ್ನ ಹಿಂದಿನ ಆರೋಗ್ಯ ವಿಚಾರಣೆಯನ್ನು ತೋರಿಸಿ",
+    ],
+    languageLabel: "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
+    sosButton: "ತುರ್ತು ಸಹಾಯ (SOS) — ಕುಟುಂಬಕ್ಕೆ ತಕ್ಷಣ ತಿಳಿಸಿ",
+    sosSubtitle: "ಕುಟುಂಬಕ್ಕೆ ತುರ್ತು ಸಂದೇಶ ಕಳುಹಿಸಲು ಒಮ್ಮೆ ಒತ್ತಿರಿ",
+    sosCountdown: (seconds) =>
+      `${seconds} ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಕುಟುಂಬಕ್ಕೆ ತುರ್ತು ಸಂದೇಶ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...`,
+    sosSendNow: "ಈಗಲೇ ಕಳುಹಿಸಿ",
+    sosCancel: "ರದ್ದುಮಾಡಿ",
+    sosSentFallback: "ಸಂದೇಶ ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನೇರವಾಗಿ ಕುಟುಂಬಕ್ಕೆ ಕರೆ ಮಾಡಿ.",
+    enableAlerts: "ಸೂಚನೆಗಳನ್ನು ಆನ್ ಮಾಡಿ",
+    alertsCount: (count) => `${count} ಸೂಚನೆ`,
+    keepScreenAwakeOn: "ಪರದೆ ಎಚ್ಚರವಾಗಿರಲಿ: ಆನ್",
+    keepScreenAwakeOff: "ಪರದೆ ಎಚ್ಚರ: ಆಫ್",
+    keepScreenAwakeHint:
+      "ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ನೆಸ್ಟಾ ನಿಮ್ಮನ್ನು ವಿಚಾರಿಸಲು ದಯವಿಟ್ಟು ಈ ಪುಟವನ್ನು ತೆರೆದಿಡಿ.",
+    defaultStartupOn: "ಡೀಫಾಲ್ಟ್ ಆ್ಯಪ್: ಯಾವಾಗಲೂ ನೆಸ್ಟಾ ತೆರೆಯುತ್ತದೆ",
+    defaultStartupOff: "ಆ್ಯಪ್ ತೆರೆದಾಗ ಯಾವಾಗಲೂ ನೆಸ್ಟಾ ತೆರೆಯಿರಿ",
+    defaultStartupHint:
+      "ಇದನ್ನು ಆನ್ ಮಾಡಿದರೆ ನೀವು ಆ್ಯಪ್ ತೆರೆದಾಗ ನೇರವಾಗಿ ನೆಸ್ಟಾ ತೆರೆಯುತ್ತದೆ.",
+    checkinBannerTag: (caregiverName, time) =>
+      `ನಿಗದಿತ ವಿಚಾರಣೆ · ${caregiverName} ನಿಗದಿಪಡಿಸಿದ ಸಮಯ (${time})`,
+    checkinQuestion: (label) => `${label} — ಈಗ ನಿಮಗೆ ಹೇಗೆ ಅನಿಸುತ್ತಿದೆ?`,
+    checkinSpokenCall: (firstName, caregiverName, label) =>
+      `ನಮಸ್ಕಾರ ${firstName}, ${caregiverName} ಪರವಾಗಿ ನೆಸ್ಟಾ ಮಾತನಾಡುತ್ತಿದೆ: ${label}. ನಿಮಗೆ ಹೇಗಿದೆ? ದಯವಿಟ್ಟು ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ ಅಥವಾ ನನಗೆ ಸಹಾಯ ಬೇಕು ಒತ್ತಿರಿ.`,
+    iamGood: "ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ",
+    needHelp: "ನನಗೆ ಸಹಾಯ ಬೇಕು",
+    goodSpokenAck: "ನೀವು ಚೆನ್ನಾಗಿದ್ದೀರಿ ಎಂದು ಕೇಳಿ ಸಂತೋಷವಾಯಿತು. ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಸಿದ್ದೇನೆ.",
+    helpSpokenAck: "ನಾನು ತಕ್ಷಣವೇ ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ಸಹಾಯದ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದೇನೆ.",
+    notificationsTitle: "ಆರೈಕೆ ಸೂಚನೆಗಳು",
+    markAllRead: "ಎಲ್ಲಾ ಓದಿದ್ದೇವೆ ಎಂದು ಗುರುತಿಸಿ",
+  },
 };
 
 export function resolveNestaLang(lang: VoiceLangCode | string): NestaUiLang {
+  if (lang === "kn") {
+    return "kn";
+  }
   if (lang === "hi") {
     return "hi";
   }

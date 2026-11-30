@@ -44,7 +44,9 @@ class AgentRegistryTests(unittest.TestCase):
         self.assertEqual(len(loaded), len(manifest_paths))
 
         loaded_ids = {agent.id for agent in loaded}
-        self.assertTrue({"echo", "notes", "vyapar", "translator"}.issubset(loaded_ids))
+        self.assertTrue({"echo", "nesta", "translator"}.issubset(loaded_ids))
+        self.assertNotIn("notes", loaded_ids)
+        self.assertNotIn("vyapar", loaded_ids)
 
         # Every agent must have a distinct accent and gradient pair.
         accents = [agent.accent.lower() for agent in loaded]
