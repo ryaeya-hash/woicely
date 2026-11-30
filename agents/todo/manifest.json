@@ -1,0 +1,24 @@
+{
+  "id": "todo",
+  "name": "My List",
+  "tagline": "Your voice-first to-do list",
+    "accent": "#be123c",
+  "gradient": ["#be123c", "#fb7185"],
+  "orb": "radial-gradient(circle at 35% 35%, #cbd5e1, #be123c 68%, #fb7185)",
+  "systemPrompt": "prompt.md",
+  "languages": ["en"],
+  "tools": [],
+  "mode": "chat",
+  "greeting": "Hi! I'm My List. Tell me what you need to get done, or ask what's left today.",
+  "suggestions": [
+    "What's on my list today?",
+    "Add a task for tomorrow",
+    "I forgot what I was supposed to do"
+  ],
+  "voice": {
+    "rate": 1.0,
+    "pitch": 1.0,
+    "preferredVoice": null,
+    "micVariant": "default"
+  }
+}
