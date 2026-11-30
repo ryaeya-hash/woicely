@@ -432,9 +432,22 @@ export function HomeHubView({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
-                        {agent.name}
-                      </h4>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <h4 className="font-display truncate text-lg font-bold text-[var(--text)]">
+                          {agent.name}
+                        </h4>
+                        {agent.audienceTag && (
+                          <span
+                            className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                            style={{
+                              color: "white",
+                              backgroundColor: agent.accent,
+                            }}
+                          >
+                            {agent.audienceTag}
+                          </span>
+                        )}
+                      </div>
                       {isWorking ? (
                         <span
                           className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"

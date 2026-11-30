@@ -248,6 +248,7 @@ class AgentRegistryTests(unittest.TestCase):
                         "gradient",
                         "orb",
                         "languages",
+                        "audienceTag",
                         "greeting",
                         "suggestions",
                         "voice",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { LockedAgentScreen } from "../agent-kit";
 import { BrandLogo } from "../components/BrandLogo";
 import { HomeHubView } from "../components/HomeHubView";
@@ -14,11 +14,13 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import {
+  API_BASE_URL,
   fetchAgents,
   fetchHealth,
   getToken,
   type AgentSummary,
 } from "../lib/auth";
+import { getDefaultAgentId } from "../lib/defaultAgent";
 
 type ConnectionState =
   | { kind: "loading" }
@@ -33,6 +35,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
   const { user, logout } = useAuth();
   const { setAgentTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const { agentId } = useParams<{ agentId?: string }>();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -115,6 +118,21 @@ export function HubPage({ section = "hub" }: HubPageProps) {
     [agents],
   );
 
+  // If the user pinned an assistant (e.g. NESTA) as their default startup screen,
+  // automatically open it whenever visiting /app unless Home was tapped manually.
+  useEffect(() => {
+    const manualHome = Boolean(
+      (location.state as { manualHome?: boolean } | null)?.manualHome,
+    );
+    if (isSettings || agentId || manualHome || agentsLoading) {
+      return;
+    }
+    const defaultId = getDefaultAgentId();
+    if (defaultId && specializedAgents.some((item) => item.id === defaultId)) {
+      navigate(`/app/agents/${defaultId}`, { replace: true });
+    }
+  }, [agentId, agentsLoading, isSettings, location.state, navigate, specializedAgents]);
+
   const selectedAgent = useMemo(() => {
     if (isSettings || !agentId || agentId === "echo") {
       return null;
@@ -133,7 +151,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
   }, [setAgentTheme]);
 
   function handleSelectHome() {
-    navigate("/app");
+    navigate("/app", { state: { manualHome: true } });
   }
 
   function handleSelectAgent(id: string) {
@@ -278,6 +296,11 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                 onOpenAgent={handleSelectAgent}
               />
 
+              <NestaGlobalAlertBanner
+                activeViewingAgentId={activeViewingAgentId}
+                onOpenNesta={() => handleSelectAgent("nesta")}
+              />
+
               {isSettings ? (
                 <SettingsView user={user} onLogout={handleLogout} />
               ) : !selectedAgent ? (
@@ -389,6 +412,100 @@ function BackgroundActivityBanner({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+interface NestaUnreadNotification {
+  id: number;
+  kind: string;
+  message: string;
+}
+
+function NestaGlobalAlertBanner({
+  activeViewingAgentId,
+  onOpenNesta,
+}: {
+  activeViewingAgentId: string | null;
+  onOpenNesta: () => void;
+}) {
+  const [alerts, setAlerts] = useState<NestaUnreadNotification[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      const token = getToken();
+      if (!token) {
+        return;
+      }
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/agents/nesta/notifications?unread_only=true`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (res.ok && active) {
+          setAlerts((await res.json()) as NestaUnreadNotification[]);
+        }
+      } catch {
+        // Ignore transient offline errors.
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 20000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [activeViewingAgentId]);
+
+  if (alerts.length === 0 || activeViewingAgentId === "nesta") {
+    return null;
+  }
+
+  async function handleDismissAll() {
+    const token = getToken();
+    if (!token) {
+      return;
+    }
+    await fetch(`${API_BASE_URL}/agents/nesta/notifications/read-all`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {});
+    setAlerts([]);
+  }
+
+  const latest = alerts[0];
+  const isUrgent = latest.kind === "sos" || latest.kind === "checkin_alert";
+
+  return (
+    <div
+      role="alert"
+      className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-base ${
+        isUrgent
+          ? "border-red-500/60 bg-red-950/50 text-white"
+          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+      }`}
+    >
+      <span className="font-semibold">
+        Nesta Alert{alerts.length > 1 ? ` (${alerts.length})` : ""}:{" "}
+        {latest.message}
+      </span>
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onOpenNesta}
+          className="min-h-10 cursor-pointer rounded-xl bg-white/15 px-4 py-1.5 text-base font-bold hover:bg-white/25"
+        >
+          Open Nesta
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleDismissAll()}
+          className="min-h-10 cursor-pointer rounded-xl px-3 py-1.5 text-base opacity-85 hover:opacity-100"
+        >
+          Dismiss
+        </button>
+      </div>
     </div>
   );
 }

@@ -33,6 +33,7 @@ export interface AgentSummary {
   gradient: [string, string];
   orb: string;
   languages: string[];
+  audienceTag?: string | null;
   greeting: string;
   suggestions: string[];
   voice?: AgentVoiceConfig | null;

@@ -198,6 +198,33 @@ export function HomeWaveBackdrop({ variant = "home" }: HomeWaveBackdropProps) {
               className="wave-ribbon-2"
             />
           </>
+        ) : variant === "nesta" ? (
+          /* NESTA Care: warm interlocking embrace curves & gentle family heartbeat waves */
+          <>
+            <path
+              d="M-60 540 C 260 320, 560 720, 720 460 C 880 200, 1180 560, 1500 340"
+              stroke="url(#agent-wave-grad-1)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              className="wave-ribbon-1"
+            />
+            <path
+              d="M-60 360 C 260 580, 560 180, 720 460 C 880 740, 1180 340, 1500 560"
+              stroke="url(#agent-wave-grad-2)"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              className="wave-ribbon-2"
+            />
+            <circle
+              cx="720"
+              cy="460"
+              r="210"
+              stroke="url(#agent-wave-grad-1)"
+              strokeWidth="1.5"
+              opacity="0.45"
+              className="wave-ribbon-3"
+            />
+          </>
         ) : (
           /* Generic specialized agent: gentle orbital waves in active theme */
           <>
