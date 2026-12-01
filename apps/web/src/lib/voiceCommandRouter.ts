@@ -43,6 +43,9 @@ const KNOWN_LANG_MAP: Record<string, VoiceLangCode> = {
   mr: "mr",
 };
 
+const NAV_VERBS =
+  "(?:take(?:\\s+me)?|bring(?:\\s+me)?|move(?:\\s+me)?|send(?:\\s+me)?|navigate(?:\\s+me)?|redirect(?:\\s+me)?|return(?:\\s+me)?|head|switch|go|open|show|use|talk|speak)";
+
 function resolveLangKeyword(raw?: string): {
   lang?: VoiceLangCode;
   customName?: string;
@@ -57,19 +60,28 @@ function resolveLangKeyword(raw?: string): {
   return { customName: capitalized };
 }
 
-function stripWakePrefix(input: string): string {
-  return input
-    .trim()
-    .replace(
-      /^(?:(?:hi|hello|hey|ok|okay)\s+)?(?:echo|woicely|woicly|assistant)[,:\s]+/i,
-      "",
-    )
-    .trim();
+function stripPoliteAndWakePrefixes(input: string): string {
+  let prev = "";
+  let cur = input.trim();
+  while (cur !== prev) {
+    prev = cur;
+    cur = cur
+      .replace(
+        /^(?:(?:hi|hello|hey|ok|okay|please)\s+)?(?:echo|woicely|woicly|assistant|ticksy|ticky|fluencia|nesta|notebloom)[,:\s]+/i,
+        "",
+      )
+      .replace(
+        /^(?:can\s+you|could\s+you|would\s+you|please|i\s+(?:want|wanted|need|would\s+like)\s+(?:you\s+)?to)\s+/i,
+        "",
+      )
+      .trim();
+  }
+  return cur;
 }
 
 /**
  * Parse natural spoken or typed commands into global navigation, theme, or
- * cross-agent translation handoff actions. Returns `null` for ordinary chat.
+ * cross-agent translation handoff actions. Returns `null` for ordinary chat/tasks.
  */
 export function parseGlobalVoiceCommand(
   rawText: string,
@@ -78,11 +90,11 @@ export function parseGlobalVoiceCommand(
   const original = rawText.trim();
   if (!original) return null;
 
-  const stripped = stripWakePrefix(original);
+  const stripped = stripPoliteAndWakePrefixes(original);
 
   // 1. Theme commands ("day mode", "switch to light mode", "dark mode")
   if (
-    /^(?:please\s+)?(?:switch\s+to\s+|turn\s+on\s+|enable\s+|use\s+)?(?:day|light)(?:\s+mode|\s+theme)?[?.!]*$/i.test(
+    /^(?:switch\s+to\s+|turn\s+on\s+|enable\s+|use\s+)?(?:day|light)(?:\s+mode|\s+theme)?[?.!]*$/i.test(
       stripped,
     )
   ) {
@@ -94,7 +106,7 @@ export function parseGlobalVoiceCommand(
   }
 
   if (
-    /^(?:please\s+)?(?:switch\s+to\s+|turn\s+on\s+|enable\s+|use\s+)?(?:dark|night)(?:\s+mode|\s+theme)?[?.!]*$/i.test(
+    /^(?:switch\s+to\s+|turn\s+on\s+|enable\s+|use\s+)?(?:dark|night)(?:\s+mode|\s+theme)?[?.!]*$/i.test(
       stripped,
     )
   ) {
@@ -105,24 +117,21 @@ export function parseGlobalVoiceCommand(
     };
   }
 
-  // 2. Home / Echo hub navigation
-  if (
-    currentAgentId !== "home" &&
-    /^(?:please\s+)?(?:go\s+(?:back\s+)?(?:to\s+)?home|open\s+(?:home|echo|hub)|switch\s+to\s+(?:home|echo)|back\s+to\s+(?:home|hub))[?.!]*$/i.test(
-      stripped,
-    )
-  ) {
+  // 2. Home / Woicly hub navigation ("Ticksy move to Woicly", "take me home", etc.)
+  const homeNavRe = new RegExp(
+    `^${NAV_VERBS}(?:\\s+back)?(?:\\s+to)?(?:\\s+the)?\\s+(?:woicely|woicly|echo|home|hub|dashboard|main\\s+page|main\\s+screen)(?:\\s+(?:home|page|screen))?[?.!]*$`,
+    "i",
+  );
+  if (currentAgentId !== "home" && homeNavRe.test(stripped)) {
     return {
       type: "open_home",
       spokenConfirmation: "Opening Woicly Home.",
     };
   }
 
-  // 3. Cross-agent or Fluencia translation command:
-  // e.g. "Hello Echo, I want to translate how are you to Kannada"
-  // or "Open Fluencia and translate good morning to Hindi"
+  // 3. Cross-agent or Fluencia translation command
   const translateIntentRe =
-    /^(?:(?:open|switch\s+to|go\s+to)\s+(?:fluencia|translator)(?:\s+and)?\s+)?(?:i\s+(?:want|wanted|wanna|would\s+like)\s+(?:you\s+)?to\s+|can\s+you\s+|please\s+)?(?:translate|convert)\s+(?:from\s+(english|kannada|kanada|hindi|marathi|maratha|hinglish)\s+)?["']?(.+?)["']?\s+(?:to|into|in)\s+([a-zA-Z]+)[?.!]*$/i;
+    /^(?:(?:open|switch\s+to|move\s+to|go\s+to)\s+(?:fluencia|translator)(?:\s+and)?\s+)?(?:translate|convert)\s+(?:from\s+(english|kannada|kanada|hindi|marathi|maratha|hinglish)\s+)?["']?(.+?)["']?\s+(?:to|into|in)\s+([a-zA-Z]+)[?.!]*$/i;
   const tMatch = stripped.match(translateIntentRe);
   if (tMatch) {
     const srcInfo = resolveLangKeyword(tMatch[1]);
@@ -145,7 +154,7 @@ export function parseGlobalVoiceCommand(
   }
 
   const howToSayMatch = stripped.match(
-    /^(?:can\s+you\s+tell\s+me\s+)?how\s+(?:do\s+(?:i|you)\s+|to\s+)say\s+["']?(.+?)["']?\s+(?:in|into|to)\s+([a-zA-Z]+)[?.!]*$/i,
+    /^(?:tell\s+me\s+)?how\s+(?:do\s+(?:i|you)\s+|to\s+)say\s+["']?(.+?)["']?\s+(?:in|into|to)\s+([a-zA-Z]+)[?.!]*$/i,
   );
   if (howToSayMatch) {
     const phrase = howToSayMatch[1]?.trim();
@@ -165,9 +174,12 @@ export function parseGlobalVoiceCommand(
     }
   }
 
-  // Direct "Open Fluencia" / "Switch to translator [and ...]"
+  // Direct "move to / open / go to Fluencia"
   const openFluenciaMatch = stripped.match(
-    /^(?:please\s+)?(?:i\s+(?:want|wanted)\s+to\s+)?(?:open|switch\s+to|go\s+to|use|show|talk\s+to|speak\s+to)\s+(?:fluencia|fluentia|translator)(?:[,:\s]+(?:and\s+)?(.+))?$/i,
+    new RegExp(
+      `^${NAV_VERBS}(?:\\s+to)?\\s+(?:fluencia|fluentia|translator)(?:[,:\\s]+(?:and\\s+)?(.+))?$`,
+      "i",
+    ),
   );
   if (openFluenciaMatch) {
     const rest = openFluenciaMatch[1]?.trim();
@@ -185,7 +197,10 @@ export function parseGlobalVoiceCommand(
 
   // 4. Open Nesta / elderly care
   const openNestaMatch = stripped.match(
-    /^(?:please\s+)?(?:i\s+(?:want|wanted)\s+to\s+)?(?:open|switch\s+to|go\s+to|use|show|talk\s+to|speak\s+to)\s+(?:nesta|elderly\s*care|care\s*companion)(?:[,:\s]+(?:and\s+)?(.+))?$/i,
+    new RegExp(
+      `^${NAV_VERBS}(?:\\s+to)?\\s+(?:nesta|elderly\\s*care|care\\s*companion)(?:[,:\\s]+(?:and\\s+)?(.+))?$`,
+      "i",
+    ),
   );
   if (openNestaMatch) {
     const rest = openNestaMatch[1]?.trim();
@@ -208,6 +223,52 @@ export function parseGlobalVoiceCommand(
       agentId: "nesta",
       forwardText: stripped,
       spokenConfirmation: "Opening Nesta.",
+    };
+  }
+
+  // 5. Open Ticksy / To-Do List ("I need to see my todo list today", "move to Ticksy")
+  const openTicksyMatch = stripped.match(
+    /^(?:open|switch\s+to|move(?:\s+me)?\s+to|go\s+to|take(?:\s+me)?\s+to|use|show(?:\s+me)?|see|check|view|talk\s+to|speak\s+to|what(?:'s| is)\s+on)\s+(?:my\s+)?(?:ticksy|ticky|to[\s-]?do(?:\s+list)?|checklist|tasks?|my\s+list)(?:\s+today)?(?:[,:\s]+(?:and\s+)?(.+))?[?.!]*$/i,
+  );
+  if (openTicksyMatch && currentAgentId !== "todo") {
+    const rest = openTicksyMatch[1]?.trim();
+    const cleanedRest =
+      rest && !/^(?:today|for\s+today|right\s+now)$/i.test(rest)
+        ? rest
+        : undefined;
+    return {
+      type: "open_agent",
+      agentId: "todo",
+      forwardText: cleanedRest,
+      spokenConfirmation: "Opening Ticksy.",
+    };
+  }
+
+  const addTodoDirectMatch = stripped.match(
+    /^(?:add|put|save)\s+(.+?)\s+(?:to|on|in)\s+(?:my\s+)?(?:ticksy|ticky|to[\s-]?do(?:\s+list)?|checklist|list)[?.!]*$/i,
+  );
+  if (addTodoDirectMatch?.[1] && currentAgentId !== "todo") {
+    return {
+      type: "open_agent",
+      agentId: "todo",
+      forwardText: addTodoDirectMatch[1].trim(),
+      spokenConfirmation: "Opening Ticksy.",
+    };
+  }
+
+  // 6. Open NoteBloom
+  const openNoteBloomMatch = stripped.match(
+    new RegExp(
+      `^${NAV_VERBS}(?:\\s+to)?\\s+(?:notebloom|note\\s*bloom|notebook|notes\\s*app)(?:[,:\\s]+(?:and\\s+)?(.+))?[?.!]*$`,
+      "i",
+    ),
+  );
+  if (openNoteBloomMatch) {
+    return {
+      type: "open_agent",
+      agentId: "notebloom",
+      forwardText: openNoteBloomMatch[1]?.trim(),
+      spokenConfirmation: "Opening NoteBloom.",
     };
   }
 

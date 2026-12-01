@@ -7,6 +7,7 @@ import { HomeWaveBackdrop } from "../components/HomeWaveBackdrop";
 import { SettingsView } from "../components/SettingsView";
 import { Sidebar, type ActiveNavTarget } from "../components/Sidebar";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { TodoPage } from "./TodoPage";
 import { NoteBloomWorkspace } from "../components/NoteBloomWorkspace";
 import {
   AgentChatProvider,
@@ -179,27 +180,33 @@ export function HubPage({ section = "hub" }: HubPageProps) {
     }
     if (action.type === "open_agent") {
       const targetExists = agents.some((item) => item.id === action.agentId);
-      if (!targetExists && action.agentId !== "translator" && action.agentId !== "nesta") {
+      if (
+        !targetExists &&
+        action.agentId !== "translator" &&
+        action.agentId !== "nesta" &&
+        action.agentId !== "todo" &&
+        action.agentId !== "notebloom"
+      ) {
         return;
       }
-      if (
+      const nextHandoff: PendingAgentHandoff | null =
         action.forwardText ||
         action.sourceLang ||
         action.targetLang ||
         action.customTargetName
-      ) {
-        setPendingHandoff({
-          targetAgentId: action.agentId,
-          sourceLang: action.sourceLang,
-          targetLang: action.targetLang,
-          customTargetName: action.customTargetName,
-          forwardText: action.forwardText,
-          issuedAt: Date.now(),
-        });
-      } else {
-        setPendingHandoff(null);
-      }
-      handleSelectAgent(action.agentId);
+          ? {
+              targetAgentId: action.agentId,
+              sourceLang: action.sourceLang,
+              targetLang: action.targetLang,
+              customTargetName: action.customTargetName,
+              forwardText: action.forwardText,
+              issuedAt: Date.now(),
+            }
+          : null;
+      setPendingHandoff(nextHandoff);
+      navigate(`/app/agents/${action.agentId}`, {
+        state: nextHandoff ? { pendingHandoff: nextHandoff } : undefined,
+      });
     }
   }
 
@@ -361,6 +368,17 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                 />
               ) : selectedAgent.id === "notebloom" ? (
                 <NoteBloomWorkspace userName={user?.name} />
+              ) : selectedAgent.id === "todo" ? (
+                <TodoPage
+                  embedded
+                  onVoiceCommand={handleVoiceCommand}
+                  pendingHandoff={
+                    pendingHandoff?.targetAgentId === "todo"
+                      ? pendingHandoff
+                      : null
+                  }
+                  onConsumeHandoff={() => setPendingHandoff(null)}
+                />
               ) : (
                 <LockedAgentScreen
                   agent={selectedAgent}

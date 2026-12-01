@@ -335,20 +335,22 @@ export function AgentChatView({
   ]);
 
   useEffect(() => {
-    if (loadingMessages || voice.isMuted) {
+    if (voice.isMuted) {
       return;
     }
-    const greetingKey = `${agent.id}:${activeConversationId ?? "new"}`;
+    if (pendingHandoff?.targetAgentId === agent.id && pendingHandoff?.forwardText) {
+      return;
+    }
+    const greetingKey = agent.id;
     if (spokenGreetingKeyRef.current === greetingKey) {
       return;
     }
     spokenGreetingKeyRef.current = greetingKey;
-    const openingSpeech =
-      messages.length === 0 ? fullSpokenGreeting : personalGreeting;
+    const openingSpeech = personalGreeting;
     speakReplyRef.current(openingSpeech, voice.voiceLang);
 
     // If the browser hadn't received a user tap yet and blocked unprompted TTS,
-    // also trigger once on the very next tap anywhere in the app if not speaking.
+    // trigger once on the very next tap anywhere in the app if not speaking.
     if (!hasUserTapped() && typeof window !== "undefined") {
       const retryOnFirstGesture = () => {
         markUserTapped();
@@ -366,14 +368,13 @@ export function AgentChatView({
       };
     }
   }, [
-    activeConversationId,
     agent.id,
-    fullSpokenGreeting,
-    loadingMessages,
-    messages.length,
+    pendingHandoff?.forwardText,
+    pendingHandoff?.targetAgentId,
     personalGreeting,
     voice.isMuted,
     voice.isSpeaking,
+    voice.voiceLang,
   ]);
 
   useEffect(() => {

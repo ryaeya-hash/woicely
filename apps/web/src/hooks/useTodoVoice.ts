@@ -1,337 +1,518 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nextGreetingSeed, pickAgentGreeting } from "../lib/agentGreetings";
+import {
+  extractShortChecklistItems,
+  parseTodoVoiceCommand,
+  type ExtractedChecklistItem,
+} from "../lib/todoVoiceParser";
+import type { VoiceCommandAction } from "../lib/voiceCommandRouter";
+import {
+  getVoiceServiceForAgent,
+  hasUserTapped,
+  markUserTapped,
+  playWritingScratchSound,
+  resolveVoiceLocale,
+  startMicIntensityMeter,
+  type VoiceError,
+} from "../voice";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createTask, type TodoTask } from "../lib/todo";
-import { getVoiceServiceForAgent } from "../voice";
-import type { VoiceError } from "../voice/VoiceService";
-import { resolveVoiceLocale } from "../voice/languages";
-
-type VoicePhase = "idle" | "listening" | "confirming" | "saving";
-
-function splitTasks(transcript: string): string[] {
-  const cleaned = transcript
-    .replace(
-      /^(please\s+)?(add|remind me to|i need to|i have to|i want to)\s+/i,
-      "",
-    )
-    .trim();
-
-  return cleaned
-    .split(/,|;|\band then\b|\bthen\b|\band\b/gi)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((item) => item.charAt(0).toUpperCase() + item.slice(1));
-}
+export type TodoVoicePhase = "idle" | "listening" | "speaking" | "saving";
 
 function getVoiceErrorMessage(error: VoiceError): string {
   return error.fix ? `${error.message} ${error.fix}` : error.message;
 }
 
-export function useTodoVoice(
-  onTasksSaved: (tasks: TodoTask[]) => void,
+interface UseTodoVoiceOptions {
+  userName?: string;
+  onQuickAddTasks: (items: ExtractedChecklistItem[]) => Promise<string[]>;
+  onEditTask: (targetQuery: string, newTitle: string) => Promise<string | null>;
+  onDeleteTask: (query: string) => Promise<string | null>;
+  onCompleteByTitle: (query: string) => Promise<string | null>;
+  onUncompleteByTitle: (query: string) => Promise<string | null>;
+  onCustomizeNotepad: (prompt: string) => string | null;
+  onReadSummary: () => string;
+  onSelectView: (view: "today" | "upcoming" | "completed" | "all") => void;
+  onRouteCommand?: (action: VoiceCommandAction) => void;
+}
+
+/**
+ * Continuous conversational live-agent voice hook for Ticksy:
+ * - Auto-restarts recognition seamlessly across natural pauses (ChatGPT Live style)
+ * - Differentiates casual chatter, navigation, pattern generation, and tasks cleanly
+ * - Drives live mic amplitude + subtle paper scratch sound while words stream
+ */
+export function useTodoVoice({
   userName = "there",
-) {
-  const [phase, setPhase] = useState<VoicePhase>("idle");
+  onQuickAddTasks,
+  onEditTask,
+  onDeleteTask,
+  onCompleteByTitle,
+  onUncompleteByTitle,
+  onCustomizeNotepad,
+  onReadSummary,
+  onSelectView,
+  onRouteCommand,
+}: UseTodoVoiceOptions) {
+  const [phase, setPhase] = useState<TodoVoicePhase>("idle");
   const [message, setMessage] = useState("");
   const [transcript, setTranscript] = useState("");
-  const [pendingTasks, setPendingTasks] = useState<string[]>([]);
+  const [voiceLevel, setVoiceLevel] = useState(0);
   const [error, setError] = useState("");
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [greetingSeed] = useState(() => nextGreetingSeed("todo"));
 
   const service = getVoiceServiceForAgent("todo");
-
   const activeRef = useRef(false);
-  const phaseRef = useRef<VoicePhase>("idle");
-  const awaitingConfirmationRef = useRef(false);
-  const pendingRef = useRef<string[]>([]);
-  const onTasksSavedRef = useRef(onTasksSaved);
+  const phaseRef = useRef<TodoVoicePhase>("idle");
+  const isSpeakingRef = useRef(false);
+  const mutedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const stopMeterRef = useRef<(() => void) | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const callbacksRef = useRef({
+    onQuickAddTasks,
+    onEditTask,
+    onDeleteTask,
+    onCompleteByTitle,
+    onUncompleteByTitle,
+    onCustomizeNotepad,
+    onReadSummary,
+    onSelectView,
+    onRouteCommand,
+  });
+  callbacksRef.current = {
+    onQuickAddTasks,
+    onEditTask,
+    onDeleteTask,
+    onCompleteByTitle,
+    onUncompleteByTitle,
+    onCustomizeNotepad,
+    onReadSummary,
+    onSelectView,
+    onRouteCommand,
+  };
+
   const listenRef = useRef<() => void>(() => {});
 
-  useEffect(() => {
-    onTasksSavedRef.current = onTasksSaved;
-  }, [onTasksSaved]);
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
 
-  const updatePhase = useCallback((next: VoicePhase) => {
+  const stopMeter = useCallback(() => {
+    if (stopMeterRef.current) {
+      stopMeterRef.current();
+      stopMeterRef.current = null;
+    }
+    if (pulseTimerRef.current !== null) {
+      window.clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+    setVoiceLevel(0);
+  }, []);
+
+  const updatePhase = useCallback((next: TodoVoicePhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
 
-  const stopVoice = useCallback(() => {
-    activeRef.current = false;
-    awaitingConfirmationRef.current = false;
-    service.stopListening();
-    service.stopSpeaking();
-    updatePhase("idle");
-    setMessage("Voice assistant stopped.");
-  }, [service, updatePhase]);
-
-  const saveTasks = useCallback(async () => {
-    const titles = [...pendingRef.current];
-
-    if (titles.length === 0) return;
-
-    awaitingConfirmationRef.current = false;
-    service.stopListening();
-    updatePhase("saving");
-    setMessage("Saving your tasks...");
-    setError("");
-
-    try {
-      const createdTasks: TodoTask[] = [];
-
-      for (const title of titles) {
-        const task = await createTask({
-          title,
-          category: "Personal",
-          priority: 2,
-        });
-
-        createdTasks.push(task);
-      }
-
-      onTasksSavedRef.current(createdTasks);
-      pendingRef.current = [];
-      setPendingTasks([]);
-
-      const successMessage = `Done! I've added ${createdTasks.length} ${
-        createdTasks.length === 1 ? "task" : "tasks"
-      } to your list.`;
-
-      setMessage(successMessage);
-
-      service.speak(successMessage, resolveVoiceLocale("en"), {
-        onEnd: () => {
-          if (activeRef.current) {
-            listenRef.current();
-          } else {
-            updatePhase("idle");
-          }
-        },
-      });
-    } catch (err) {
-      awaitingConfirmationRef.current = true;
-      setError(
-        err instanceof Error ? err.message : "I couldn't save your tasks.",
-      );
-      setMessage("I couldn't save those tasks. Please try again.");
-      updatePhase("confirming");
+  const scheduleContinuousRestart = useCallback(() => {
+    clearRestartTimer();
+    if (!activeRef.current || isSpeakingRef.current || !mountedRef.current) {
+      return;
     }
-  }, [service, updatePhase]);
+    restartTimerRef.current = window.setTimeout(() => {
+      restartTimerRef.current = null;
+      if (activeRef.current && !isSpeakingRef.current && mountedRef.current) {
+        listenRef.current();
+      }
+    }, 140);
+  }, [clearRestartTimer]);
 
-  const cancelTasks = useCallback(() => {
-    awaitingConfirmationRef.current = false;
-    service.stopListening();
-
-    pendingRef.current = [];
-    setPendingTasks([]);
-    setTranscript("");
-    setMessage("Okay, I haven't saved those tasks.");
-
-    if (activeRef.current) {
+  const speakShort = useCallback(
+    (text: string, thenListen: boolean) => {
+      clearRestartTimer();
+      stopMeter();
+      if (mutedRef.current) {
+        isSpeakingRef.current = false;
+        setIsSpeaking(false);
+        if (thenListen && activeRef.current && mountedRef.current) {
+          scheduleContinuousRestart();
+        }
+        return;
+      }
+      isSpeakingRef.current = true;
+      setIsSpeaking(true);
+      updatePhase("speaking");
       service.speak(
-        "No problem. Those tasks have not been saved.",
+        text,
         resolveVoiceLocale("en"),
         {
+          onStart: () => {
+            isSpeakingRef.current = true;
+            setIsSpeaking(true);
+          },
           onEnd: () => {
-            if (activeRef.current) {
-              listenRef.current();
+            isSpeakingRef.current = false;
+            setIsSpeaking(false);
+            if (!mountedRef.current) return;
+            if (thenListen && activeRef.current) {
+              scheduleContinuousRestart();
+            } else if (!activeRef.current) {
+              updatePhase("idle");
+            }
+          },
+          onError: () => {
+            isSpeakingRef.current = false;
+            setIsSpeaking(false);
+            if (!mountedRef.current) return;
+            if (thenListen && activeRef.current) {
+              scheduleContinuousRestart();
+            } else {
+              updatePhase("idle");
+            }
+          },
+          onNoVoice: () => {
+            isSpeakingRef.current = false;
+            setIsSpeaking(false);
+            if (thenListen && activeRef.current && mountedRef.current) {
+              scheduleContinuousRestart();
             }
           },
         },
+        { rate: 1.16 },
       );
-    } else {
-      updatePhase("idle");
+    },
+    [clearRestartTimer, scheduleContinuousRestart, service, stopMeter, updatePhase],
+  );
+
+  const stopVoice = useCallback(() => {
+    activeRef.current = false;
+    isSpeakingRef.current = false;
+    clearRestartTimer();
+    stopMeter();
+    service.stopListening();
+    service.stopSpeaking();
+    setIsSpeaking(false);
+    updatePhase("idle");
+  }, [clearRestartTimer, service, stopMeter, updatePhase]);
+
+  const toggleMute = useCallback(() => {
+    mutedRef.current = !mutedRef.current;
+    setIsMuted(mutedRef.current);
+    if (mutedRef.current) {
+      service.stopSpeaking();
+      isSpeakingRef.current = false;
+      setIsSpeaking(false);
+      if (activeRef.current && mountedRef.current) {
+        scheduleContinuousRestart();
+      }
     }
-  }, [service, updatePhase]);
+  }, [scheduleContinuousRestart, service]);
 
   const listen = useCallback(() => {
-    if (!activeRef.current) return;
+    if (!activeRef.current || isSpeakingRef.current || !mountedRef.current) {
+      return;
+    }
 
     if (!service.isSupported()) {
       setError(
-        "Speech recognition isn't supported in this browser. Try Microsoft Edge or Google Chrome.",
+        "Voice recognition isn't supported here. Try Microsoft Edge or Google Chrome.",
       );
       activeRef.current = false;
       updatePhase("idle");
       return;
     }
 
-    const isConfirming = awaitingConfirmationRef.current;
-
     setError("");
-    setTranscript("");
-    setMessage(
-      isConfirming
-        ? 'Listening for "yes" or "no"...'
-        : "I'm listening. Tell me what you need to get done.",
-    );
-    updatePhase(isConfirming ? "confirming" : "listening");
+    updatePhase("listening");
 
     const started = service.startListening("en", {
+      onAudioReady: () => {
+        if (!stopMeterRef.current && activeRef.current && mountedRef.current) {
+          stopMeterRef.current = startMicIntensityMeter((lvl) => {
+            if (mountedRef.current) {
+              setVoiceLevel(lvl);
+            }
+          });
+        }
+      },
       onInterim: (text) => {
         setTranscript(text);
+        if (!mutedRef.current && text.trim().length > 0) {
+          playWritingScratchSound();
+        }
+        setVoiceLevel((prev) => Math.max(prev, 0.45));
+        if (pulseTimerRef.current !== null) {
+          window.clearTimeout(pulseTimerRef.current);
+        }
+        pulseTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current && phaseRef.current === "listening") {
+            setVoiceLevel((prev) => (prev > 0.4 ? 0.16 : prev));
+          }
+        }, 380);
       },
-
       onFinal: (text) => {
         const spokenText = text.trim();
         setTranscript(spokenText);
 
-        if (!spokenText || !activeRef.current) return;
-
-        // Handle confirmation BEFORE treating speech as a new task.
-        if (awaitingConfirmationRef.current) {
-          const answer = spokenText
-            .toLowerCase()
-            .replace(/[.!?]/g, "")
-            .trim();
-
-          if (/^(yes|yeah|yep|correct|save|okay|ok|sure|yes please)$/.test(answer)) {
-            void saveTasks();
-            return;
-          }
-
-          if (/^(no|nope|cancel|don't save|do not save|no thanks)$/.test(answer)) {
-            cancelTasks();
-            return;
-          }
-
-          setMessage('Please say "yes" to save or "no" to cancel.');
-
-          service.speak(
-            "Please say yes to save these tasks, or no to cancel.",
-            resolveVoiceLocale("en"),
-            {
-              onEnd: () => {
-                if (activeRef.current) listenRef.current();
-              },
-            },
-          );
-
+        if (!spokenText || !activeRef.current || !mountedRef.current) {
+          setTranscript("");
+          scheduleContinuousRestart();
           return;
         }
 
-        const extractedTasks = splitTasks(spokenText);
-
-        if (extractedTasks.length === 0) {
-          setMessage("I didn't catch a task. Please try again.");
-
-          service.speak(
-            "I didn't catch that. Please say your task again.",
-            resolveVoiceLocale("en"),
-            {
-              onEnd: () => {
-                if (activeRef.current) listenRef.current();
-              },
-            },
-          );
-
+        const cmd = parseTodoVoiceCommand(spokenText);
+        if (!cmd) {
+          setTranscript("");
+          scheduleContinuousRestart();
           return;
         }
 
-        pendingRef.current = extractedTasks;
-        setPendingTasks(extractedTasks);
+        if (cmd.type === "stop_listening") {
+          setTranscript("");
+          setMessage("Voice paused. Tap Start live voice anytime.");
+          stopVoice();
+          return;
+        }
 
-        // Keep confirmation active while the assistant reads back the tasks.
-        awaitingConfirmationRef.current = true;
-        updatePhase("confirming");
+        if (cmd.type === "chat") {
+          setTranscript("");
+          setMessage(cmd.reply);
+          speakShort(cmd.reply, true);
+          return;
+        }
 
-        const readback = `I heard ${extractedTasks.length} ${
-          extractedTasks.length === 1 ? "task" : "tasks"
-        }: ${extractedTasks.join(". ")}. Should I save them?`;
+        if (cmd.type === "read_summary") {
+          setTranscript("");
+          callbacksRef.current.onSelectView("today");
+          const summary = callbacksRef.current.onReadSummary();
+          setMessage(summary);
+          speakShort(summary, true);
+          return;
+        }
 
-        setMessage(readback);
+        if (cmd.type === "route") {
+          setTranscript("");
+          activeRef.current = false;
+          clearRestartTimer();
+          stopMeter();
+          service.stopListening();
+          if (cmd.action.spokenConfirmation && !mutedRef.current) {
+            service.speak(cmd.action.spokenConfirmation, resolveVoiceLocale("en"), undefined, {
+              rate: 1.16,
+            });
+          }
+          callbacksRef.current.onRouteCommand?.(cmd.action);
+          return;
+        }
 
-        service.speak(readback, resolveVoiceLocale("en"), {
-          onEnd: () => {
-            if (activeRef.current) listenRef.current();
-          },
+        if (cmd.type === "notepad_style") {
+          setTranscript("");
+          const reply =
+            callbacksRef.current.onCustomizeNotepad(cmd.prompt) ??
+            "Updated your notepad style.";
+          setMessage(reply);
+          speakShort(reply, true);
+          return;
+        }
+
+        if (cmd.type === "view") {
+          setTranscript("");
+          callbacksRef.current.onSelectView(cmd.view);
+          const reply = `Showing ${cmd.view} tasks.`;
+          setMessage(reply);
+          speakShort(reply, true);
+          return;
+        }
+
+        if (cmd.type === "edit") {
+          setTranscript("");
+          void callbacksRef.current
+            .onEditTask(cmd.targetQuery, cmd.newTitle)
+            .then((updated) => {
+              if (!mountedRef.current) return;
+              const reply = updated
+                ? `Updated to ${updated}.`
+                : `Couldn't find ${cmd.targetQuery} on your list.`;
+              setMessage(reply);
+              speakShort(reply, true);
+            });
+          return;
+        }
+
+        if (cmd.type === "delete") {
+          setTranscript("");
+          void callbacksRef.current.onDeleteTask(cmd.query).then((deleted) => {
+            if (!mountedRef.current) return;
+            const reply = deleted
+              ? `Removed ${deleted}.`
+              : `Couldn't find ${cmd.query} on your list.`;
+            setMessage(reply);
+            speakShort(reply, true);
+          });
+          return;
+        }
+
+        if (cmd.type === "uncomplete") {
+          setTranscript("");
+          void callbacksRef.current
+            .onUncompleteByTitle(cmd.query)
+            .then((reopened) => {
+              if (!mountedRef.current) return;
+              const reply = reopened
+                ? `Unchecked ${reopened}.`
+                : `Couldn't find ${cmd.query} on your list.`;
+              setMessage(reply);
+              speakShort(reply, true);
+            });
+          return;
+        }
+
+        if (cmd.type === "complete") {
+          setTranscript("");
+          void callbacksRef.current
+            .onCompleteByTitle(cmd.query)
+            .then((matched) => {
+              if (!mountedRef.current) return;
+              const reply = matched
+                ? `Checked off ${matched}.`
+                : `Couldn't find ${cmd.query} on your list.`;
+              setMessage(reply);
+              speakShort(reply, true);
+            });
+          return;
+        }
+
+        stopMeter();
+        updatePhase("saving");
+        void callbacksRef.current.onQuickAddTasks(cmd.items).then((addedTitles) => {
+          if (!mountedRef.current) return;
+          setTranscript("");
+          if (addedTitles.length === 0) {
+            scheduleContinuousRestart();
+            return;
+          }
+          const reply =
+            addedTitles.length === 1
+              ? `Added ${addedTitles[0]}.`
+              : `Added ${addedTitles.length} items.`;
+          setMessage(reply);
+          speakShort(reply, true);
         });
       },
-
       onError: (voiceError) => {
+        if (
+          (voiceError.code === "no-speech" || voiceError.code === "aborted") &&
+          activeRef.current &&
+          mountedRef.current
+        ) {
+          scheduleContinuousRestart();
+          return;
+        }
+        stopMeter();
         setError(getVoiceErrorMessage(voiceError));
         activeRef.current = false;
         updatePhase("idle");
       },
-
       onEnd: () => {
-        // Do not reset the confirmation phase while waiting for yes/no.
-        if (
-          phaseRef.current === "listening" &&
-          !awaitingConfirmationRef.current
-        ) {
+        if (activeRef.current && !isSpeakingRef.current && mountedRef.current) {
+          scheduleContinuousRestart();
+        } else if (!activeRef.current) {
+          stopMeter();
           updatePhase("idle");
         }
       },
     });
 
     if (!started) {
+      stopMeter();
       updatePhase("idle");
     }
-  }, [cancelTasks, saveTasks, service, updatePhase]);
+  }, [
+    clearRestartTimer,
+    scheduleContinuousRestart,
+    service,
+    speakShort,
+    stopMeter,
+    stopVoice,
+    updatePhase,
+  ]);
 
   listenRef.current = listen;
 
   const startVoice = useCallback(() => {
-    if (phaseRef.current !== "idle") return;
-
+    markUserTapped();
     setError("");
-    setTranscript("");
-    setPendingTasks([]);
-    pendingRef.current = [];
-    awaitingConfirmationRef.current = false;
     activeRef.current = true;
-
-    if (!service.isSupported()) {
-      setError(
-        "Voice recognition isn't supported here. Please use Edge or Chrome.",
-      );
-      activeRef.current = false;
-      return;
-    }
-
-    const greeting = `Hello ${userName}! Welcome to your list. What would you like to get done today?`;
-
-    updatePhase("listening");
-    setMessage(greeting);
-
-    service.speak(greeting, resolveVoiceLocale("en"), {
-      onEnd: () => {
-        if (activeRef.current) listenRef.current();
-      },
-      onError: () => {
-        if (activeRef.current) listenRef.current();
-      },
-      onNoVoice: () => {
-        if (activeRef.current) listenRef.current();
-      },
-    });
-  }, [service, updatePhase, userName]);
-
-  const confirmTasks = useCallback(() => {
-    void saveTasks();
-  }, [saveTasks]);
+    isSpeakingRef.current = false;
+    service.stopSpeaking();
+    listenRef.current();
+  }, [service]);
 
   useEffect(() => {
-    startVoice();
+    mountedRef.current = true;
+    const first = userName?.trim().split(/\s+/)[0] || null;
+    const greeting = pickAgentGreeting("todo", first, "Ticksy", "en", greetingSeed);
+    setMessage(greeting);
+
+    activeRef.current = true;
+    if (hasUserTapped()) {
+      speakShort(greeting, true);
+    } else {
+      listenRef.current();
+      const onFirstTap = () => {
+        markUserTapped();
+        window.removeEventListener("pointerdown", onFirstTap, true);
+      };
+      window.addEventListener("pointerdown", onFirstTap, {
+        capture: true,
+        once: true,
+      });
+    }
 
     return () => {
+      mountedRef.current = false;
       activeRef.current = false;
-      awaitingConfirmationRef.current = false;
+      isSpeakingRef.current = false;
+      clearRestartTimer();
+      stopMeter();
       service.stopListening();
       service.stopSpeaking();
       updatePhase("idle");
     };
-  }, [service, startVoice, updatePhase]);
+  }, [
+    clearRestartTimer,
+    greetingSeed,
+    service,
+    speakShort,
+    stopMeter,
+    updatePhase,
+    userName,
+  ]);
+
+  const livePreviewItems = useMemo(
+    () => extractShortChecklistItems(transcript),
+    [transcript],
+  );
 
   return {
     phase,
     message,
     transcript,
-    pendingTasks,
+    setTranscript,
+    voiceLevel,
+    livePreviewItems,
     error,
+    isSpeaking,
+    isMuted,
     isActive: phase !== "idle",
     startVoice,
     stopVoice,
-    confirmTasks,
-    cancelTasks,
+    toggleMute,
   };
 }

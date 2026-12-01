@@ -424,10 +424,20 @@ body {
 @keyframes orb-listening {
   0%,
   100% {
-    transform: scale(0.98);
+    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
+    transform: translate3d(0, 0, 0) rotate(-3deg) scale(0.98, 1.03);
+  }
+  25% {
+    border-radius: 44% 56% 46% 54% / 56% 44% 54% 46%;
+    transform: translate3d(3px, -3px, 0) rotate(4deg) scale(1.06, 0.96);
   }
   50% {
-    transform: scale(1.075);
+    border-radius: 58% 42% 55% 45% / 44% 58% 42% 56%;
+    transform: translate3d(-2px, 2px, 0) rotate(-4deg) scale(1.03, 1.07);
+  }
+  75% {
+    border-radius: 46% 54% 42% 58% / 52% 46% 58% 44%;
+    transform: translate3d(-3px, -2px, 0) rotate(3deg) scale(1.07, 0.98);
   }
 }
 

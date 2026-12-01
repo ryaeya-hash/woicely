@@ -8,6 +8,7 @@ export * from "./autoplayGate.ts";
 export * from "./languages.ts";
 export * from "./kannadaSpeech.ts";
 export * from "./micMeter.ts";
+export * from "./notepadSounds.ts";
 export * from "./textCleanup.ts";
 export type {
   VoiceDebugEvent,

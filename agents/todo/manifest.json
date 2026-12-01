@@ -1,22 +1,22 @@
 {
   "id": "todo",
-  "name": "My List",
-  "tagline": "Your voice-first to-do list",
-    "accent": "#be123c",
-  "gradient": ["#be123c", "#fb7185"],
-  "orb": "radial-gradient(circle at 35% 35%, #cbd5e1, #be123c 68%, #fb7185)",
+  "name": "Ticksy",
+  "tagline": "Say it once — Ticksy writes your voice onto a spiral checklist beside your notepad",
+  "accent": "#0052CC",
+  "gradient": ["#4F6BF7", "#00DFF0"],
+  "orb": "linear-gradient(180deg, #5B6DFF 0%, #249BFF 52%, #00E5D1 100%)",
   "systemPrompt": "prompt.md",
   "languages": ["en"],
   "tools": [],
   "mode": "chat",
-  "greeting": "Hi! I'm My List. Tell me what you need to get done, or ask what's left today.",
+  "greeting": "I'm Ticksy. Speak any task like 'I need to buy milk today' and I'll write it onto your notepad right away.",
   "suggestions": [
-    "What's on my list today?",
-    "Add a task for tomorrow",
-    "I forgot what I was supposed to do"
+    "I need to buy milk today",
+    "What is on my to-do list today?",
+    "Check off buy milk"
   ],
   "voice": {
-    "rate": 1.0,
+    "rate": 1.16,
     "pitch": 1.0,
     "preferredVoice": null,
     "micVariant": "default"

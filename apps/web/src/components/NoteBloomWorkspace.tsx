@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { nextGreetingSeed, pickAgentGreeting } from "../lib/agentGreetings";
 import { API_BASE_URL, getToken } from "../lib/auth";
+import { hasUserTapped, markUserTapped } from "../voice";
 
 type Theme = "floral" | "hearts" | "lavender" | "sage" | "classic";
 type Hand = "cursive" | "clean" | "casual" | "rounded" | "script";
@@ -202,18 +204,24 @@ export function NoteBloomWorkspace({ userName }: { userName?: string | null }) {
       started = true;
       void startRecording();
     };
-    const firstName = userName?.trim().split(/\s+/)[0];
-    const greeting = firstName
-      ? `Hi ${firstName}, I'm NoteBloom. What would you like to write down?`
-      : "Hi, I'm NoteBloom. What would you like to write down?";
-    if ("speechSynthesis" in window) {
+    const firstName = userName?.trim().split(/\s+/)[0] || null;
+    const greeting = pickAgentGreeting(
+      "notebloom",
+      firstName,
+      "NoteBloom",
+      "en",
+      nextGreetingSeed("notebloom"),
+    );
+    if (hasUserTapped() && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(greeting);
+      utterance.rate = 1.16;
       utterance.onend = beginListening;
       utterance.onerror = beginListening;
       window.speechSynthesis.speak(utterance);
-      fallback = window.setTimeout(beginListening, 2200);
+      fallback = window.setTimeout(beginListening, 1200);
     } else {
+      markUserTapped();
       beginListening();
     }
     return () => {
