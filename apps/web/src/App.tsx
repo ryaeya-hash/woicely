@@ -107,15 +107,6 @@ export function App() {
                 </ProtectedRoute>
               }
             />
-            {/* "My List" in the sidebar goes to /app/agents/todo. Show the planner there. */}
-            <Route
-              path="/app/agents/todo"
-              element={
-                <ProtectedRoute>
-                  <TodoPage />
-                </ProtectedRoute>
-              }
-            />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AuthProvider>

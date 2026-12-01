@@ -501,17 +501,8 @@ export function HomeHubView({
               const isWorking = agentSession.isStreaming;
               const isReady = !isWorking && agentSession.hasUnreadReply;
 
-              // Keep My List's orb green regardless of its default agent theme.
-              const isMyList =
-                agent.id.toLowerCase().includes("todo") ||
-                agent.id.toLowerCase().includes("list") ||
-                agent.name.toLowerCase().includes("my list");
-
-              const orbColors: [string, string] = isMyList
-                ? ["#A8E6A1", "#43A66B"]
-                : agent.gradient;
-
-              const orbBackground = isMyList ? "#E8F7E9" : agent.orb;
+              const orbColors = agent.gradient;
+              const orbBackground = agent.orb;
 
               return (
                 <button
@@ -594,9 +585,7 @@ export function HomeHubView({
                           className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125"
                           style={{
                             background: `linear-gradient(135deg, ${orbColors[0]}, ${orbColors[1]})`,
-                            boxShadow: isMyList
-                              ? "0 0 12px rgba(67, 166, 107, 0.4)"
-                              : "none",
+                            boxShadow: "none",
                           }}
                         />
                       )}

@@ -89,7 +89,7 @@ export function FluenciaTranslatorBar({
   return (
     <div
       data-kit="fluencia-translator-bar"
-      className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)]/95 p-5 shadow-sm backdrop-blur-md"
+      className="fl-translator-bar space-y-4 rounded-3xl border p-5 shadow-sm"
     >
       {/* Language Pair Selector Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -97,7 +97,7 @@ export function FluenciaTranslatorBar({
           <div className="min-w-[140px] flex-1">
             <label
               htmlFor="fluencia-source-lang"
-              className="mb-1 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
+              className="fl-translator-label mb-1 block text-xs font-bold uppercase tracking-wide"
             >
               Speak in (From)
             </label>
@@ -105,7 +105,7 @@ export function FluenciaTranslatorBar({
               id="fluencia-source-lang"
               value={sourceLang}
               onChange={(e) => onChangeSourceLang(e.target.value as VoiceLangCode)}
-              className="min-h-11 w-full cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold text-[var(--text)] focus:border-[var(--accent)] focus:outline-none sm:text-base"
+              className="fl-translator-control min-h-11 w-full cursor-pointer rounded-2xl border px-3.5 py-2 text-sm font-semibold focus:border-[var(--accent)] focus:outline-none sm:text-base"
             >
               {FLUENCIA_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -120,15 +120,30 @@ export function FluenciaTranslatorBar({
             onClick={onSwapLanguages}
             title="Swap source and target language"
             aria-label="Swap languages"
-            className="min-h-11 cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-sm font-bold text-[var(--text)] transition hover:border-[var(--accent)]"
+            className="fl-translator-control inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl border px-4 py-2 text-sm font-bold transition hover:border-[var(--accent)]"
           >
-            ⇄ Swap
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+            >
+              <path d="m17 2 4 4-4 4" />
+              <path d="M3 6h18" />
+              <path d="m7 22-4-4 4-4" />
+              <path d="M21 18H3" />
+            </svg>
+            <span>Swap</span>
           </button>
 
           <div className="min-w-[140px] flex-1">
             <label
               htmlFor="fluencia-target-lang"
-              className="mb-1 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
+              className="fl-translator-label mb-1 block text-xs font-bold uppercase tracking-wide"
             >
               Translate To
             </label>
@@ -139,7 +154,7 @@ export function FluenciaTranslatorBar({
                 onChangeCustomTargetName("");
                 onChangeTargetLang(e.target.value as VoiceLangCode);
               }}
-              className="min-h-11 w-full cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold text-[var(--text)] focus:border-[var(--accent)] focus:outline-none sm:text-base"
+              className="fl-translator-control min-h-11 w-full cursor-pointer rounded-2xl border px-3.5 py-2 text-sm font-semibold focus:border-[var(--accent)] focus:outline-none sm:text-base"
             >
               {FLUENCIA_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -152,7 +167,7 @@ export function FluenciaTranslatorBar({
           <div className="min-w-[150px] flex-1">
             <label
               htmlFor="fluencia-any-lang"
-              className="mb-1 block text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]"
+              className="fl-translator-label mb-1 block text-xs font-bold uppercase tracking-wide"
             >
               Or any other language
             </label>
@@ -162,7 +177,7 @@ export function FluenciaTranslatorBar({
               value={customTargetName}
               onChange={(e) => onChangeCustomTargetName(e.target.value)}
               placeholder="e.g. Spanish, Tamil, French"
-              className="min-h-11 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none sm:text-base"
+              className="fl-translator-control min-h-11 w-full rounded-2xl border px-3.5 py-2 text-sm focus:border-[var(--accent)] focus:outline-none sm:text-base"
             />
           </div>
         </div>
@@ -170,9 +185,9 @@ export function FluenciaTranslatorBar({
 
       {/* Live Visible Transcript + Latest Translated Output */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 p-4">
+        <div className="fl-spoken-box rounded-2xl border p-4">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
+            <span className="fl-translator-label text-xs font-bold uppercase tracking-wide">
               Visible Spoken Text ({getLangDisplayName(sourceLang)})
             </span>
             {isListening && (
@@ -184,7 +199,7 @@ export function FluenciaTranslatorBar({
               </span>
             )}
           </div>
-          <p className="min-h-[44px] text-base font-medium text-[var(--text)] sm:text-lg">
+          <p className="fl-translator-value min-h-[44px] text-base font-medium sm:text-lg">
             {liveText.trim()
               ? liveText
               : cleanDisplayUserText
@@ -193,15 +208,9 @@ export function FluenciaTranslatorBar({
           </p>
         </div>
 
-        <div
-          className="rounded-2xl border p-4"
-          style={{
-            borderColor: "color-mix(in srgb, var(--accent) 45%, var(--border))",
-            backgroundColor: "color-mix(in srgb, var(--accent) 10%, var(--bg))",
-          }}
-        >
+        <div className="fl-translation-box rounded-2xl border p-4">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+            <span className="fl-translator-value text-xs font-bold uppercase tracking-wide">
               Translation ({targetDisplayName})
             </span>
             {lastAssistantMsg && parsedTranslation && (
@@ -227,7 +236,7 @@ export function FluenciaTranslatorBar({
                       String(lastAssistantMsg.id),
                     )
                   }
-                  className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text)]"
+                  className="fl-translator-control cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold"
                 >
                   {copiedId === String(lastAssistantMsg.id) ? "Copied" : "Copy"}
                 </button>
@@ -235,25 +244,25 @@ export function FluenciaTranslatorBar({
             )}
           </div>
           {isStreaming ? (
-            <p className="min-h-[44px] text-base font-semibold text-[var(--text)] sm:text-lg">
+            <p className="fl-translator-value min-h-[44px] text-base font-semibold sm:text-lg">
               Translating...
             </p>
           ) : parsedTranslation ? (
             <div className="min-h-[44px] space-y-1">
-              <p className="text-lg font-bold text-[var(--text)] sm:text-xl">
+              <p className="fl-translator-value text-lg font-bold sm:text-xl">
                 {parsedTranslation.translation}
               </p>
               {parsedTranslation.pronunciation && (
-                <p className="text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+                <p className="fl-translator-label text-xs font-medium sm:text-sm">
                   English:{" "}
-                  <span className="font-semibold text-[var(--text)]">
+                  <span className="fl-translator-value font-semibold">
                     {parsedTranslation.pronunciation}
                   </span>
                 </p>
               )}
             </div>
           ) : (
-            <p className="min-h-[44px] text-base font-semibold text-[var(--text)] sm:text-lg">
+            <p className="fl-translator-value min-h-[44px] text-base font-semibold sm:text-lg">
               Your translation will appear right here.
             </p>
           )}

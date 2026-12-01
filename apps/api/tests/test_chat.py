@@ -207,7 +207,7 @@ class ChatEndpointTests(unittest.TestCase):
             conv_id = events[2][1]["conversation"]["id"]
             self.assertEqual(events[2][1]["conversation"]["title"], "First question here")
             self.assertIn("You are Woicly", captured_calls[0]["system_prompt"])
-            self.assertIn("/app/agents/nesta", captured_calls[0]["system_prompt"])
+            self.assertIn("/app/agents/todo", captured_calls[0]["system_prompt"])
             self.assertIn("/app/agents/translator", captured_calls[0]["system_prompt"])
             self.assertEqual(captured_calls[0]["history"], [])
 

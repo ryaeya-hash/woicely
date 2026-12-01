@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { LockedAgentScreen } from "../agent-kit";
 import { BrandLogo } from "../components/BrandLogo";
+import { FluenciaWorkspace } from "../components/FluenciaWorkspace";
 import { HomeHubView } from "../components/HomeHubView";
 import { HomeWaveBackdrop } from "../components/HomeWaveBackdrop";
 import { SettingsView } from "../components/SettingsView";
 import { Sidebar, type ActiveNavTarget } from "../components/Sidebar";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { TodoPage } from "./TodoPage";
 import { NoteBloomWorkspace } from "../components/NoteBloomWorkspace";
 import {
   AgentChatProvider,
@@ -15,7 +17,6 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import {
-  API_BASE_URL,
   fetchAgents,
   fetchHealth,
   getToken,
@@ -125,7 +126,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
     [agents],
   );
 
-  // If the user pinned an assistant (e.g. NESTA) as their default startup screen,
+  // If the user pinned an assistant (e.g. Echo or Fluencia) as their default startup screen,
   // automatically open it whenever visiting /app unless Home was tapped manually.
   useEffect(() => {
     const manualHome = Boolean(
@@ -179,27 +180,32 @@ export function HubPage({ section = "hub" }: HubPageProps) {
     }
     if (action.type === "open_agent") {
       const targetExists = agents.some((item) => item.id === action.agentId);
-      if (!targetExists && action.agentId !== "translator" && action.agentId !== "nesta") {
+      if (
+        !targetExists &&
+        action.agentId !== "translator" &&
+        action.agentId !== "todo" &&
+        action.agentId !== "notebloom"
+      ) {
         return;
       }
-      if (
+      const nextHandoff: PendingAgentHandoff | null =
         action.forwardText ||
         action.sourceLang ||
         action.targetLang ||
         action.customTargetName
-      ) {
-        setPendingHandoff({
-          targetAgentId: action.agentId,
-          sourceLang: action.sourceLang,
-          targetLang: action.targetLang,
-          customTargetName: action.customTargetName,
-          forwardText: action.forwardText,
-          issuedAt: Date.now(),
-        });
-      } else {
-        setPendingHandoff(null);
-      }
-      handleSelectAgent(action.agentId);
+          ? {
+              targetAgentId: action.agentId,
+              sourceLang: action.sourceLang,
+              targetLang: action.targetLang,
+              customTargetName: action.customTargetName,
+              forwardText: action.forwardText,
+              issuedAt: Date.now(),
+            }
+          : null;
+      setPendingHandoff(nextHandoff);
+      navigate(`/app/agents/${action.agentId}`, {
+        state: nextHandoff ? { pendingHandoff: nextHandoff } : undefined,
+      });
     }
   }
 
@@ -341,11 +347,6 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                 onOpenAgent={handleSelectAgent}
               />
 
-              <NestaGlobalAlertBanner
-                activeViewingAgentId={activeViewingAgentId}
-                onOpenNesta={() => handleSelectAgent("nesta")}
-              />
-
               {isSettings ? (
                 <SettingsView user={user} onLogout={handleLogout} />
               ) : !selectedAgent ? (
@@ -359,8 +360,34 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                   onSelectAgent={handleSelectAgent}
                   onVoiceCommand={handleVoiceCommand}
                 />
+              ) : selectedAgent.id === "translator" ? (
+                <FluenciaWorkspace
+                  agent={selectedAgent}
+                  userName={user?.name}
+                  onVoiceCommand={handleVoiceCommand}
+                  pendingHandoff={
+                    pendingHandoff?.targetAgentId === "translator"
+                      ? pendingHandoff
+                      : null
+                  }
+                  onConsumeHandoff={() => setPendingHandoff(null)}
+                />
               ) : selectedAgent.id === "notebloom" ? (
-                <NoteBloomWorkspace userName={user?.name} />
+                <NoteBloomWorkspace
+                  userName={user?.name}
+                  onVoiceCommand={handleVoiceCommand}
+                />
+              ) : selectedAgent.id === "todo" ? (
+                <TodoPage
+                  embedded
+                  onVoiceCommand={handleVoiceCommand}
+                  pendingHandoff={
+                    pendingHandoff?.targetAgentId === "todo"
+                      ? pendingHandoff
+                      : null
+                  }
+                  onConsumeHandoff={() => setPendingHandoff(null)}
+                />
               ) : (
                 <LockedAgentScreen
                   agent={selectedAgent}
@@ -470,100 +497,6 @@ function BackgroundActivityBanner({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-interface NestaUnreadNotification {
-  id: number;
-  kind: string;
-  message: string;
-}
-
-function NestaGlobalAlertBanner({
-  activeViewingAgentId,
-  onOpenNesta,
-}: {
-  activeViewingAgentId: string | null;
-  onOpenNesta: () => void;
-}) {
-  const [alerts, setAlerts] = useState<NestaUnreadNotification[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    const poll = async () => {
-      const token = getToken();
-      if (!token) {
-        return;
-      }
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/agents/nesta/notifications?unread_only=true`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        if (res.ok && active) {
-          setAlerts((await res.json()) as NestaUnreadNotification[]);
-        }
-      } catch {
-        // Ignore transient offline errors.
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 20000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [activeViewingAgentId]);
-
-  if (alerts.length === 0 || activeViewingAgentId === "nesta") {
-    return null;
-  }
-
-  async function handleDismissAll() {
-    const token = getToken();
-    if (!token) {
-      return;
-    }
-    await fetch(`${API_BASE_URL}/agents/nesta/notifications/read-all`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
-    setAlerts([]);
-  }
-
-  const latest = alerts[0];
-  const isUrgent = latest.kind === "sos" || latest.kind === "checkin_alert";
-
-  return (
-    <div
-      role="alert"
-      className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-base ${
-        isUrgent
-          ? "border-red-500/60 bg-red-950/50 text-white"
-          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-      }`}
-    >
-      <span className="font-semibold">
-        Nesta Alert{alerts.length > 1 ? ` (${alerts.length})` : ""}:{" "}
-        {latest.message}
-      </span>
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenNesta}
-          className="min-h-10 cursor-pointer rounded-xl bg-white/15 px-4 py-1.5 text-base font-bold hover:bg-white/25"
-        >
-          Open Nesta
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleDismissAll()}
-          className="min-h-10 cursor-pointer rounded-xl px-3 py-1.5 text-base opacity-85 hover:opacity-100"
-        >
-          Dismiss
-        </button>
-      </div>
     </div>
   );
 }

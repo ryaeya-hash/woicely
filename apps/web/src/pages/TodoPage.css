@@ -5,23 +5,28 @@
 ========================================= */
 
 .todo-planner {
-  --planner-bg: #f5f3f8;
-  --planner-card: #ffffff;
-  --planner-text: #29263a;
-  --planner-muted: #898597;
-  --planner-border: #e9e5ef;
-  --planner-accent: #7968bd;
-  --planner-accent-soft: #eeeafd;
-  --planner-secondary: #b4a9dc;
-  --planner-shadow: 0 12px 35px rgba(53, 42, 87, .055);
+  --planner-bg: var(--bg, #05050a);
+  --planner-card: var(--surface, #0e0e14);
+  --planner-text: var(--text, #ffffff);
+  --planner-muted: var(--text-muted, #a1a1aa);
+  --planner-border: var(--border, rgba(255, 255, 255, 0.1));
+  --planner-accent: #2563eb;
+  --planner-accent-2: #00e5c3;
+  --planner-accent-grad: linear-gradient(135deg, #6b5eff 0%, #3b82f6 52%, #00e5c3 100%);
+  --planner-accent-soft: color-mix(in srgb, #3b82f6 16%, transparent);
+  --planner-secondary: #00e5c3;
+  --planner-shadow: 0 16px 38px rgba(0, 0, 0, 0.24);
 
   position: relative;
   isolation: isolate;
   width: 100%;
-  min-height: 100%;
-  overflow: hidden;
-  border-radius: 26px;
-  background: var(--planner-bg);
+  min-height: 100vh;
+  overflow-x: hidden;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 12% 10%, color-mix(in srgb, #6b5eff 18%, transparent), transparent 44%),
+    radial-gradient(circle at 88% 82%, color-mix(in srgb, #00e5c3 16%, transparent), transparent 48%),
+    var(--planner-bg);
   color: var(--planner-text);
   font-family: "Nunito Sans", "Nunito", system-ui, sans-serif;
   transition: background .35s, color .35s;
@@ -465,11 +470,11 @@
   padding: 14px 19px;
   border: 0;
   border-radius: 15px;
-  background: var(--planner-accent);
+  background: var(--planner-accent-grad);
   color: white;
   font-size: 12px;
   font-weight: 850;
-  box-shadow: 0 5px 12px rgba(0,0,0,.08);
+  box-shadow: 0 8px 18px color-mix(in srgb, #3b82f6 28%, transparent);
 }
 
 .todo-quick-add button:hover:not(:disabled) {
@@ -565,9 +570,10 @@
 }
 
 .todo-voice-actions button:first-child {
-  border-color: var(--planner-accent);
-  background: var(--planner-accent);
+  border-color: transparent;
+  background: var(--planner-accent-grad);
   color: white;
+  box-shadow: 0 8px 18px color-mix(in srgb, #3b82f6 28%, transparent);
 }
 
 .todo-voice-transcript,
@@ -644,10 +650,10 @@
 }
 
 .todo-filters button.active {
-  border-color: var(--planner-accent);
-  background: var(--planner-accent);
+  border-color: transparent;
+  background: var(--planner-accent-grad);
   color: white;
-  box-shadow: 0 5px 12px rgba(0,0,0,.08);
+  box-shadow: 0 6px 14px color-mix(in srgb, #3b82f6 28%, transparent);
 }
 
 /* TASK CARDS */
@@ -1351,5 +1357,671 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Ticksy: tagline, side-by-side live dictation notepad, orb, and check buttons */
+
+.todo-tagline {
+  margin-top: 4px !important;
+  color: var(--planner-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.todo-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.92fr) minmax(0, 1.35fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 26px;
+}
+
+.todo-voice-notepad {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--planner-border);
+  border-radius: 22px;
+  background: var(--planner-card);
+  box-shadow: var(--planner-shadow);
+}
+
+.todo-voice-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.todo-voice-hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.todo-voice-hero-copy h3 {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.todo-voice-hero-copy p {
+  margin-top: 4px;
+  color: var(--planner-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.todo-live-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--planner-accent-soft);
+  color: var(--planner-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.todo-dictation-box {
+  padding: 14px 16px;
+  border: 1px solid var(--planner-border);
+  border-radius: 16px;
+  background: var(--planner-bg);
+}
+
+.todo-dictation-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--planner-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.todo-dictation-text {
+  min-height: 52px;
+  color: var(--planner-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.todo-live-previews {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--planner-border);
+}
+
+.todo-preview-kicker {
+  display: block;
+  color: var(--planner-muted);
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.todo-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.todo-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--planner-card);
+  border: 1px solid var(--planner-accent);
+  color: var(--planner-accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.todo-quick-add-compact {
+  margin-top: 0;
+  padding: 8px 10px;
+}
+
+.todo-list-beside {
+  margin-top: 0 !important;
+}
+
+.todo-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.todo-check-pill {
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #2563eb 55%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, #6b5eff 18%, transparent), color-mix(in srgb, #00e5c3 18%, transparent));
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.todo-check-pill.checked {
+  border-color: transparent;
+  background: var(--planner-accent-grad);
+  color: #ffffff;
+}
+
+.todo-delete-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--planner-border);
+  background: transparent;
+  color: var(--planner-muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.todo-delete-btn:hover:not(:disabled) {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+/* Spiral-bound physical notepad styling (isolated strictly from web UI theme) */
+
+.todo-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ticksy-notepad-wrapper {
+  position: relative;
+  margin-top: 24px;
+  padding: 8px 6px 8px 10px;
+  border-radius: 26px;
+  background: var(--planner-accent-grad);
+  box-shadow: var(--planner-shadow);
+}
+
+.ticksy-notepad-sheet {
+  position: relative;
+  border-radius: 22px 22px 6px 22px;
+  padding: 26px 24px 36px;
+  border: 2px solid #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: background-color 0.28s ease;
+  overflow: visible;
+}
+
+.ticksy-notepad-sheet.dark-sheet {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.ticksy-spiral-bar {
+  position: absolute;
+  top: -22px;
+  left: 18px;
+  right: 18px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ticksy-spiral-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ticksy-sheet-curl {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.14) 48%, rgba(255, 255, 255, 0.55) 52%);
+  border-top-left-radius: 12px;
+}
+
+.ticksy-sheet-toprule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #0f172a30;
+  margin-bottom: 14px;
+}
+
+.ticksy-notepad-sheet.dark-sheet .ticksy-sheet-toprule {
+  border-bottom-color: rgba(255, 255, 255, 0.2);
+}
+
+.ticksy-pen-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticksy-pen-label {
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.ticksy-ink-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid rgba(15, 23, 42, 0.35);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.ticksy-ink-swatch.selected {
+  outline: 2.5px solid #2563eb;
+  outline-offset: 2px;
+  transform: scale(1.1);
+}
+
+.ticksy-customize-panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--planner-border);
+  background: var(--planner-card);
+  color: var(--planner-text);
+  box-shadow: var(--planner-shadow);
+  display: grid;
+  gap: 14px;
+}
+
+.ticksy-customize-group h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--planner-muted);
+}
+
+.ticksy-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticksy-paper-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--planner-border);
+  background: var(--planner-bg);
+  color: var(--planner-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ticksy-paper-chip.selected {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #00e5c3 45%, transparent);
+}
+
+.ticksy-color-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+}
+
+.ticksy-custom-color-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--planner-border);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ticksy-custom-color-label input[type="color"] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Embedded mode inside HubPage dashboard */
+.todo-planner.embedded {
+  min-height: auto;
+  background: transparent;
+}
+
+.todo-main.embedded {
+  max-width: 100%;
+  padding: 0;
+}
+
+.ticksy-embedded-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+  padding: 20px 24px;
+  border-radius: 24px;
+  border: 1px solid var(--planner-border);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #4f6bf7 12%, var(--planner-card)),
+    color-mix(in srgb, #00dff0 8%, var(--planner-card))
+  );
+  box-shadow: var(--planner-shadow);
+}
+
+.ticksy-embedded-hero h1 {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+
+.ticksy-voice-hints {
+  color: var(--planner-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Classic vertical margin line inside spiral notepad so paper lines stay clear */
+.ticksy-notepad-sheet::before {
+  content: "";
+  position: absolute;
+  top: 72px;
+  bottom: 18px;
+  left: 44px;
+  width: 2px;
+  background: rgba(239, 68, 68, 0.24);
+  pointer-events: none;
+}
+
+.ticksy-notepad-sheet.dark-sheet::before {
+  background: rgba(0, 223, 240, 0.28);
+}
+
+.ticksy-lined-rows {
+  padding-left: 14px;
+  gap: 6px;
+}
+
+/* Task rows sit transparently on ruled paper lines */
+.ticksy-notepad-sheet .todo-task-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(37, 99, 235, 0.16);
+  box-shadow: none;
+  border-radius: 0;
+  padding: 10px 8px;
+  min-height: 40px;
+}
+
+.ticksy-notepad-sheet .todo-task-card:hover {
+  transform: none;
+  background: rgba(79, 107, 247, 0.06);
+}
+
+.ticksy-notepad-sheet.dark-sheet .todo-task-card {
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.ticksy-notepad-sheet .todo-task-card.completed h3 {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: #2563eb;
+}
+
+.ticksy-notepad-sheet .todo-empty {
+  background: transparent;
+  border: 0;
+  padding: 24px 16px;
+}
+
+.ticksy-notepad-sheet.dark-sheet .todo-empty {
+  background: transparent;
+  border: 0;
+}
+
+/* Active writing line with inline moving pen */
+.ticksy-active-paper-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-bottom: 1px dashed rgba(37, 99, 235, 0.28);
+}
+
+.ticksy-notepad-sheet.dark-sheet .ticksy-active-paper-line {
+  border-bottom-color: rgba(0, 223, 240, 0.3);
+}
+
+.ticksy-paper-checkbox {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 2px dashed;
+  border-radius: 8px;
+  opacity: 0.65;
+}
+
+.ticksy-handwritten-draft {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.ticksy-draft-placeholder {
+  opacity: 0.52;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ticksy-inline-pen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 8px 22px;
+  margin-left: 2px;
+}
+
+.ticksy-inline-pen.writing {
+  animation: ticksy-inline-scribble 0.42s ease-in-out infinite;
+}
+
+.ticksy-custom-ink-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px dashed rgba(37, 99, 235, 0.35);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ticksy-custom-ink-label input[type="color"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ticksy-demo-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.38);
+  background: rgba(255, 255, 255, 0.72);
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ticksy-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ticksy-group-head h4 {
+  margin: 0 !important;
+}
+
+.ticksy-default-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ticksy-generate-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ticksy-generate-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--planner-border);
+  background: var(--planner-bg);
+  color: var(--planner-text);
+  font-size: 12px;
+}
+
+.ticksy-generate-bar button {
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--planner-accent-grad);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ticksy-empty-gen {
+  color: var(--planner-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ticksy-generated-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ticksy-gen-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--planner-border);
+  background: var(--planner-bg);
+}
+
+.ticksy-gen-card.selected {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #00e5c3 40%, transparent);
+}
+
+.ticksy-gen-apply,
+.ticksy-gen-default,
+.ticksy-gen-del {
+  border: 0;
+  background: transparent;
+  color: var(--planner-text);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ticksy-gen-default {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--planner-accent-soft);
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ticksy-gen-default.pinned {
+  background: var(--planner-accent-grad);
+  color: #ffffff;
+}
+
+.ticksy-gen-del {
+  color: var(--planner-muted);
+  font-size: 15px;
+  padding: 0 4px;
+}
+
+@keyframes ticksy-inline-scribble {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(-6deg);
+  }
+  25% {
+    transform: translate(3px, -3px) rotate(8deg);
+  }
+  50% {
+    transform: translate(1px, 1px) rotate(-4deg);
+  }
+  75% {
+    transform: translate(4px, -2px) rotate(7deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .todo-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .todo-voice-notepad {
+    position: static;
+  }
+
+  .ticksy-notepad-sheet::before {
+    left: 28px;
   }
 }

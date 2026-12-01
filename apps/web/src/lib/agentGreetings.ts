@@ -23,22 +23,28 @@ type GreetingTemplate = (name: string) => string;
 
 const AGENT_GREETING_POOLS: Record<string, readonly GreetingTemplate[]> = {
   translator: [
-    (name) => `Hi ${name}, what do you want to translate today?`,
-    (name) => `Hey ${name}, speak any phrase and tell me the target language!`,
-    (name) => `Welcome back, ${name}! Which languages are we translating now?`,
-    (name) => `Hi ${name}, ready for English, Kannada, Hindi, or Marathi translation!`,
+    (name) => `Hi ${name}, I'm Fluencia. What do you want to translate today?`,
+    (name) => `Hey ${name}, Fluencia here — speak any phrase and tell me the language!`,
+    (name) => `Welcome back, ${name}! I'm Fluencia. Which languages are we translating?`,
+    (name) => `Hi ${name}, I'm Fluencia — ready for English, Kannada, Hindi, or Marathi!`,
   ],
   echo: [
-    (name) => `Hi ${name}, what would you like to do today?`,
-    (name) => `Hey ${name}! Ask me anything, or tell me which assistant to open.`,
-    (name) => `Welcome back, ${name}! Tell me a task, translation, or reminder by voice.`,
-    (name) => `Hi ${name}, ready when you are — where shall we start?`,
+    (name) => `Hi ${name}, I'm Woicly. How can I help you today?`,
+    (name) => `Hey ${name}! Ask me anything or tell me which assistant to open.`,
+    (name) => `Welcome back, ${name}! Tell me a task, note, or translation by voice.`,
+    (name) => `Hi ${name}, Woicly is ready — what would you like to do?`,
   ],
-  nesta: [
-    (name) => `Hello ${name}, I am Nesta. How are you feeling right now?`,
-    (name) => `Hi ${name}, lovely to hear your voice. Have you had water or medicines yet?`,
-    (name) => `Good to see you, ${name}. Tell me how your day is going.`,
-    (name) => `Hello ${name}, I am right here with you. Would you like to do a quick check-in?`,
+  todo: [
+    (name) => `Hi ${name}, I'm Ticksy. What would you like to add to your list today?`,
+    (name) => `Hey ${name}! Ticksy is listening — just say your tasks and I'll check them in.`,
+    (name) => `Welcome back, ${name}! Tell Ticksy anything you need to get done today.`,
+    (name) => `Hi ${name}, I'm Ticksy — speak a quick task like buy milk today!`,
+  ],
+  notebloom: [
+    (name) => `Hi ${name}, I'm NoteBloom. What would you like to write down?`,
+    (name) => `Hey ${name}! NoteBloom is ready — speak your thoughts and I'll organize them.`,
+    (name) => `Welcome back, ${name}! Tell NoteBloom what you want to capture today.`,
+    (name) => `Hi ${name}, I'm NoteBloom — ready whenever you want to start your notes!`,
   ],
 };
 

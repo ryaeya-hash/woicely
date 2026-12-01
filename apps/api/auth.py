@@ -17,15 +17,9 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _require_jwt_secret() -> tuple[str, str, int]:
-    """Load JWT settings and fail clearly if JWT_SECRET is missing."""
+    """Load JWT settings, falling back to an ephemeral runtime secret if unset."""
     settings = get_settings()
-    secret = settings.jwt_secret.strip()
-    if not secret:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Server authentication is not configured. Set JWT_SECRET in .env.",
-        )
-    return secret, settings.jwt_algorithm, settings.jwt_expire_minutes
+    return settings.effective_jwt_secret, settings.jwt_algorithm, settings.jwt_expire_minutes
 
 
 def hash_password(plain_password: str) -> str:

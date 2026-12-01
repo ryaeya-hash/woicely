@@ -1,4 +1,4 @@
-/** Persists an optional default startup assistant (for example NESTA for elders). */
+/** Persists an optional default startup assistant (for example Echo or Fluencia). */
 
 const DEFAULT_AGENT_STORAGE_KEY = "woicely.defaultAgentId";
 

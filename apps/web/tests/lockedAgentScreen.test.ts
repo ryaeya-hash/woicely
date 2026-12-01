@@ -19,9 +19,21 @@ import {
   registerAgentVoiceService,
   unregisterAgentVoiceService,
 } from "../src/voice/index.ts";
-import { getNestaCopy } from "../src/components/nestaI18n.ts";
 import { pickAgentGreeting } from "../src/lib/agentGreetings.ts";
 import { getDefaultAgentId, setDefaultAgentId } from "../src/lib/defaultAgent.ts";
+import {
+  generateCustomStyleFromVoice,
+  getNotepadPaperStyle,
+  isDarkHexColor,
+} from "../src/lib/notepadThemes.ts";
+import {
+  extractShortChecklistItems,
+  parseTodoVoiceCommand,
+} from "../src/lib/todoVoiceParser.ts";
+import {
+  cleanNoteDictation,
+  parseNoteBloomVoiceCommand,
+} from "../src/lib/notebloomVoiceParser.ts";
 import { parseGlobalVoiceCommand } from "../src/lib/voiceCommandRouter.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -261,21 +273,33 @@ describe("Locked agent screen & voice autoplay gate", () => {
       }),
     );
 
-    assert.match(html, /Hi there, what do you want to translate today\?/);
+    assert.match(html, /Hi there, I&#x27;m Fluencia\. What do you want to translate today\?/);
     assert.match(html, /I&#x27;m Bhasha Buddy\. Which language should we translate\?/);
     assert.match(html, /Hear it/);
   });
 
-  it("varies greetings per agent and parses global voice navigation & translation commands", () => {
+  it("varies greetings per agent and parses global voice navigation, Ticksy checklists, & translation commands", () => {
     const fluenciaGreetings = [0, 1, 2, 3].map((seed) =>
       pickAgentGreeting("translator", "Alreya", "Fluencia", "en", seed),
     );
     assert.equal(new Set(fluenciaGreetings).size, 4);
     assert.match(fluenciaGreetings[0], /Alreya/);
-    assert.match(fluenciaGreetings[0], /translate/i);
+    assert.match(fluenciaGreetings[0], /Fluencia/i);
+
+    const ticksyGreetings = [0, 1, 2, 3].map((seed) =>
+      pickAgentGreeting("todo", "Alreya", "Ticksy", "en", seed),
+    );
+    assert.equal(new Set(ticksyGreetings).size, 4);
+    assert.match(ticksyGreetings[0], /Ticksy/i);
+
+    const notebloomGreetings = [0, 1, 2, 3].map((seed) =>
+      pickAgentGreeting("notebloom", "Alreya", "NoteBloom", "en", seed),
+    );
+    assert.equal(new Set(notebloomGreetings).size, 4);
+    assert.match(notebloomGreetings[0], /NoteBloom/i);
 
     const echoGreeting = pickAgentGreeting("echo", "Alreya", "Echo", "en", 0);
-    assert.match(echoGreeting, /what would you like to do/i);
+    assert.match(echoGreeting, /how can i help you today/i);
 
     const switchCmd = parseGlobalVoiceCommand(
       "Hello Echo, I wanted to translate how are you to Kannada",
@@ -291,12 +315,141 @@ describe("Locked agent screen & voice autoplay gate", () => {
       spokenConfirmation: "Opening Fluencia to translate into Kannada.",
     });
 
-    const nestaCmd = parseGlobalVoiceCommand("Open Nesta", "home");
-    assert.deepEqual(nestaCmd, {
+    const ticksyRoute = parseGlobalVoiceCommand(
+      "Woicly, I need to see my todo list today",
+      "home",
+    );
+    assert.deepEqual(ticksyRoute, {
       type: "open_agent",
-      agentId: "nesta",
+      agentId: "todo",
       forwardText: undefined,
-      spokenConfirmation: "Opening Nesta.",
+      spokenConfirmation: "Opening Ticksy.",
+    });
+
+    const ticksyAddRoute = parseGlobalVoiceCommand(
+      "Add buy milk today to my to-do list",
+      "home",
+    );
+    assert.deepEqual(ticksyAddRoute, {
+      type: "open_agent",
+      agentId: "todo",
+      forwardText: "buy milk today",
+      spokenConfirmation: "Opening Ticksy.",
+    });
+
+    assert.deepEqual(extractShortChecklistItems("I need to buy milk today"), [
+      { title: "Buy milk today", dueToday: true },
+    ]);
+    assert.deepEqual(
+      extractShortChecklistItems("Umm, I was telling you that I wanted to buy milk."),
+      [{ title: "Buy milk", dueToday: false }],
+    );
+    assert.deepEqual(
+      extractShortChecklistItems("So, like, can you please remind me to call my mother tomorrow?"),
+      [{ title: "Remind me to call my mother tomorrow", dueToday: false }],
+    );
+    assert.deepEqual(
+      extractShortChecklistItems("I think, um, we should probably schedule a meeting for Monday."),
+      [{ title: "Schedule a meeting for Monday", dueToday: false }],
+    );
+    assert.deepEqual(
+      extractShortChecklistItems("I need to, you know, write down that the customer hasn't paid yet."),
+      [{ title: "Customer payment pending", dueToday: false }],
+    );
+    assert.deepEqual(
+      extractShortChecklistItems("umm, I was saying, that, I need to, buy milk today"),
+      [{ title: "Buy milk today", dueToday: true }],
+    );
+    assert.deepEqual(
+      extractShortChecklistItems("remind me to call mom and pay electricity bill"),
+      [
+        { title: "Remind me to call mom", dueToday: false },
+        { title: "Pay electricity bill", dueToday: false },
+      ],
+    );
+    assert.deepEqual(parseTodoVoiceCommand("check off buy milk"), {
+      type: "complete",
+      query: "buy milk",
+    });
+    assert.deepEqual(parseTodoVoiceCommand("edit buy milk to buy 2 liters of milk"), {
+      type: "edit",
+      targetQuery: "buy milk",
+      newTitle: "Buy 2 liters of milk",
+    });
+    assert.deepEqual(parseTodoVoiceCommand("Ticksy, take me to Woicly"), {
+      type: "route",
+      action: {
+        type: "open_home",
+        spokenConfirmation: "Opening Woicly Home.",
+      },
+    });
+    assert.deepEqual(parseTodoVoiceCommand("can you move to Woicely"), {
+      type: "route",
+      action: {
+        type: "open_home",
+        spokenConfirmation: "Opening Woicly Home.",
+      },
+    });
+    assert.deepEqual(parseTodoVoiceCommand("move me to Fluencia"), {
+      type: "route",
+      action: {
+        type: "open_agent",
+        agentId: "translator",
+        targetLang: undefined,
+        customTargetName: undefined,
+        forwardText: undefined,
+        spokenConfirmation: "Opening Fluencia.",
+      },
+    });
+    assert.deepEqual(parseTodoVoiceCommand("thank you"), {
+      type: "chat",
+      reply: "You're welcome! Let me know what's next.",
+    });
+    assert.deepEqual(parseTodoVoiceCommand("generate rainbow pattern"), {
+      type: "notepad_style",
+      prompt: "generate rainbow pattern",
+    });
+
+    const rainbowStyle = generateCustomStyleFromVoice("generate rainbow pattern");
+    assert.ok(rainbowStyle?.notepad?.customPatternSvgDataUrl);
+    assert.match(rainbowStyle.notepad.customPatternLabel ?? "", /rainbow/i);
+
+    const teddyStyle = generateCustomStyleFromVoice("can you form a teddy bear pattern on the notepad");
+    assert.ok(teddyStyle?.notepad?.customPatternSvgDataUrl);
+    assert.match(teddyStyle.notepad.customPatternLabel ?? "", /teddy bear/i);
+
+    const pinkBananaStyle = generateCustomStyleFromVoice("can you form pink bananas");
+    assert.ok(pinkBananaStyle?.notepad?.customPatternSvgDataUrl);
+    assert.match(pinkBananaStyle.notepad.customPatternLabel ?? "", /pink bananas/i);
+
+    const universalStyle = generateCustomStyleFromVoice("generate diamond pattern");
+    assert.ok(universalStyle?.notepad?.customPatternSvgDataUrl);
+    assert.match(universalStyle.notepad.customPatternLabel ?? "", /diamond/i);
+
+    const bananaPaper = getNotepadPaperStyle({
+      category: "pattern",
+      color: "#FFFDF3",
+      pattern: "bananas",
+    });
+    assert.equal(bananaPaper.darkSheet, false);
+    assert.match(bananaPaper.backgroundImage, /data:image\/svg\+xml/);
+
+    const darkPaper = getNotepadPaperStyle({
+      category: "dark",
+      color: "#111827",
+      pattern: "ruled",
+    });
+    assert.equal(darkPaper.darkSheet, true);
+    assert.equal(isDarkHexColor("#111827"), true);
+    assert.equal(isDarkHexColor("#FDF3D7"), false);
+
+    const fluenciaHomeCmd = parseGlobalVoiceCommand(
+      "Fluencia take me to Woicely",
+      "translator",
+    );
+    assert.deepEqual(fluenciaHomeCmd, {
+      type: "open_home",
+      spokenConfirmation: "Opening Woicly Home.",
     });
 
     const themeCmd = parseGlobalVoiceCommand("Switch to day mode", "home");
@@ -304,6 +457,75 @@ describe("Locked agent screen & voice autoplay gate", () => {
       type: "set_theme",
       mode: "light",
       spokenConfirmation: "Switched to day mode.",
+    });
+
+    // NoteBloom full voice-control commands
+    assert.deepEqual(parseNoteBloomVoiceCommand("create notebook Biology"), {
+      type: "create_notebook",
+      name: "Biology",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("add a new page"), {
+      type: "new_page",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("go to page 3"), {
+      type: "goto_page",
+      target: 3,
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("set title to Cell Respiration"), {
+      type: "set_title",
+      title: "Cell Respiration",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("switch page theme to lavender"), {
+      type: "set_page_theme",
+      theme: "lavender",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("use cursive handwriting"), {
+      type: "set_handwriting",
+      handwriting: "cursive",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("add diagram for water cycle"), {
+      type: "add_diagram",
+      topic: "water cycle",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("send this note to Maya"), {
+      type: "send",
+      target: "Maya",
+    });
+    assert.deepEqual(
+      parseNoteBloomVoiceCommand("confirm", { awaitingSendConfirm: true }),
+      { type: "confirm_send" },
+    );
+    assert.deepEqual(parseNoteBloomVoiceCommand("take me to Woicly"), {
+      type: "route",
+      action: {
+        type: "open_home",
+        spokenConfirmation: "Opening Woicly Home.",
+      },
+    });
+    assert.equal(
+      cleanNoteDictation("umm i was telling you that mitochondria make ATP"),
+      "Mitochondria make ATP",
+    );
+    assert.deepEqual(parseNoteBloomVoiceCommand("open book"), {
+      type: "open_book",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("close book"), {
+      type: "close_book",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("flip back to front cover"), {
+      type: "front_cover",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("rename book to Chemistry"), {
+      type: "rename_notebook",
+      name: "Chemistry",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("change pen colour to purple"), {
+      type: "set_pen_color",
+      color: "#7c3aed",
+      label: "Purple",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("demo write"), {
+      type: "demo_write",
     });
   });
 
@@ -417,56 +639,6 @@ describe("Locked agent screen & voice autoplay gate", () => {
       assert.equal(spokenUtterances[0]?.pitch, 1.25);
       assert.equal(spokenUtterances[0]?.rate, 1.05);
 
-      const nestaHtml = renderToStaticMarkup(
-        React.createElement(LockedAgentScreen, {
-          userName: "Asha",
-          agent: {
-            id: "nesta",
-            name: "Nesta",
-            tagline:
-              "Nesta is your family & elderly care companion for automatic check-ins, caregiver-set reminders, alerts, and SOS.",
-            accent: "#0e7490",
-            gradient: ["#45e9f6", "#f1d62f"],
-            orb: "linear-gradient(180deg, #45e9f6 0%, #8ee19a 52%, #f1d62f 100%)",
-            languages: ["en", "hi", "mr"],
-            audienceTag: "Mostly for Elders",
-            greeting: "I'm Nesta, your family care companion. How are you feeling right now?",
-            suggestions: [
-              "What reminders did family set for me?",
-              "Connect my caregiver via Gmail",
-              "Review my check-in history",
-            ],
-            voice: {
-              rate: 1.0,
-              pitch: 1.04,
-              preferredVoice: "Aria",
-              micVariant: "custom",
-            },
-          },
-        }),
-      );
-      assert.match(nestaHtml, /data-agent-mic="nesta"/);
-      assert.match(nestaHtml, /data-kit="nesta-care-panel"/);
-      assert.match(nestaHtml, /Mostly for Elders/);
-      assert.match(nestaHtml, /SOS EMERGENCY/);
-      assert.match(nestaHtml, /हिन्दी/);
-      assert.match(nestaHtml, /मराठी/);
-      assert.match(nestaHtml, /Make Nesta my Default Startup Screen/);
-      assert.match(nestaHtml, /Screen Stay-Awake/);
-      assert.match(nestaHtml, /Talk to Nesta/);
-      assert.match(nestaHtml, />Data</);
-
-      const hiCopy = getNestaCopy("hi");
-      const mrCopy = getNestaCopy("mr");
-      const knCopy = getNestaCopy("kn");
-      assert.match(hiCopy.audienceTag, /मुख्य रूप से बुजुर्गों के लिए/);
-      assert.match(hiCopy.sosButton, /आपातकालीन मदद/);
-      assert.match(mrCopy.audienceTag, /मुख्यतः ज्येष्ठांसाठी/);
-      assert.match(mrCopy.sosButton, /तात्काळ मदत/);
-      assert.match(knCopy.audienceTag, /ಮುಖ್ಯವಾಗಿ ಹಿರಿಯರಿಗಾಗಿ/);
-      assert.match(knCopy.sosButton, /ತುರ್ತು ಸಹಾಯ/);
-      assert.match(nestaHtml, /ಕನ್ನಡ/);
-
       // Test default startup agent storage
       const storage = new Map<string, string>();
       ((globalThis as Record<string, unknown>).window as Record<string, unknown>).localStorage = {
@@ -479,8 +651,8 @@ describe("Locked agent screen & voice autoplay gate", () => {
         },
       };
       assert.equal(getDefaultAgentId(), null);
-      setDefaultAgentId("nesta");
-      assert.equal(getDefaultAgentId(), "nesta");
+      setDefaultAgentId("translator");
+      assert.equal(getDefaultAgentId(), "translator");
       setDefaultAgentId(null);
       assert.equal(getDefaultAgentId(), null);
 
