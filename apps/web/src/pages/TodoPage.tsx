@@ -858,7 +858,19 @@ export function TodoPage({
       <main className={`todo-main ${embedded ? "embedded" : ""}`}>
         <section className="todo-stats">
           <article className="todo-stat-card">
-            <span className="todo-stat-icon">☼</span>
+            <span className="todo-stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+            </span>
             <div>
               <span className="todo-stat-label">TO DO</span>
               <strong>{pendingCount}</strong>
@@ -867,7 +879,11 @@ export function TodoPage({
           </article>
 
           <article className="todo-stat-card">
-            <span className="todo-stat-icon">✓</span>
+            <span className="todo-stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" width="20" height="20">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </span>
             <div>
               <span className="todo-stat-label">COMPLETED</span>
               <strong>{completedCount}</strong>
@@ -876,7 +892,12 @@ export function TodoPage({
           </article>
 
           <article className="todo-stat-card todo-stat-priority">
-            <span className="todo-stat-icon">✦</span>
+            <span className="todo-stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                <line x1="4" x2="4" y1="22" y2="15" />
+              </svg>
+            </span>
             <div>
               <span className="todo-stat-label">PRIORITIES</span>
               <strong>{highPriorityCount}</strong>
@@ -906,12 +927,12 @@ export function TodoPage({
               <div className="todo-voice-hero-copy">
                 <span className="todo-live-pill">
                   {isActivelyAnimatingPen
-                    ? "● Writing on notepad..."
+                    ? "Writing on notepad..."
                     : todoVoice.phase === "listening"
-                      ? "● Live listening (always on)"
+                      ? "Live listening (always on)"
                       : todoVoice.phase === "speaking"
-                        ? "● Speaking..."
-                        : "● Ready"}
+                        ? "Speaking..."
+                        : "Ready"}
                 </span>
                 <h3>Hello, {user?.name || "there"}!</h3>
                 <p>{todoVoice.message}</p>
@@ -934,7 +955,7 @@ export function TodoPage({
                   <div className="todo-preview-chips">
                     {todoVoice.livePreviewItems.map((item, idx) => (
                       <span key={`${idx}-${item.title}`} className="todo-preview-chip">
-                        ☐ {item.title}
+                        {item.title}
                       </span>
                     ))}
                   </div>
@@ -952,11 +973,11 @@ export function TodoPage({
                 }
                 disabled={todoVoice.phase === "saving"}
               >
-                {todoVoice.isActive ? "■ Stop live voice" : "🎙 Start live voice"}
+                {todoVoice.isActive ? "Stop live voice" : "Start live voice"}
               </button>
 
               <button type="button" onClick={todoVoice.toggleMute}>
-                {todoVoice.isMuted ? "🔇 Unmute" : "🔊 Mute voice & sound"}
+                {todoVoice.isMuted ? "Unmute" : "Mute voice & sound"}
               </button>
             </div>
 
@@ -985,7 +1006,7 @@ export function TodoPage({
                 onClick={() => void addTask()}
                 disabled={!newTask.trim() || isAdding}
               >
-                {isAdding ? "Adding..." : "Add"} <span aria-hidden="true">↗</span>
+                {isAdding ? "Adding..." : "Add"}
               </button>
             </div>
 
@@ -1080,7 +1101,7 @@ export function TodoPage({
                       className="ticksy-demo-btn"
                       onClick={startDemoWriting}
                     >
-                      ✎ Demo write
+                      Demo write
                     </button>
                   </div>
 
@@ -1109,7 +1130,7 @@ export function TodoPage({
                             className={`ticksy-paper-chip ${isCurrentDefault ? "selected" : ""}`}
                             onClick={() => pinAsDefaultPage(notepad, penColor)}
                           >
-                            {isCurrentDefault ? "★ Default page" : "☆ Make this my default page"}
+                            {isCurrentDefault ? "Default page" : "Make default page"}
                           </button>
                           {defaultPage && (
                             <button
@@ -1187,7 +1208,10 @@ export function TodoPage({
                               })
                             }
                           >
-                            <span>{pat.emoji}</span>
+                            <span
+                              className="ticksy-color-dot"
+                              style={{ backgroundColor: pat.baseColor }}
+                            />
                             <span>{pat.label}</span>
                           </button>
                         ))}
@@ -1213,7 +1237,7 @@ export function TodoPage({
                           onClick={handleGeneratePatternFromInput}
                           disabled={!patternPromptInput.trim()}
                         >
-                          Generate ✨
+                          Generate
                         </button>
                       </div>
                       {generatedPatterns.length === 0 ? (
@@ -1250,7 +1274,7 @@ export function TodoPage({
                                   className={`ticksy-gen-default ${isDefault ? "pinned" : ""}`}
                                   onClick={() => pinAsDefaultPage(entry.selection, penColor)}
                                 >
-                                  {isDefault ? "★ Default" : "Set default"}
+                                  {isDefault ? "Default" : "Set default"}
                                 </button>
                                 <button
                                   type="button"
@@ -1323,7 +1347,6 @@ export function TodoPage({
                     </div>
                   ) : visibleTasks.length === 0 && !rawTargetText ? (
                     <div className="todo-empty" style={{ color: penColor }}>
-                      <span aria-hidden="true">✎</span>
                       <h3>Fresh lined page</h3>
                       <p>
                         Speak a task or tap &ldquo;Demo write&rdquo; to watch &amp; hear the pen write right on these lines.
@@ -1353,7 +1376,11 @@ export function TodoPage({
                             disabled={busyTaskIds.includes(task.id) || task.id < 0}
                             onClick={() => void toggleTask(task)}
                           >
-                            {task.completed && <span>✓</span>}
+                            {task.completed && (
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5" />
+                              </svg>
+                            )}
                           </button>
 
                           <div className="todo-task-info">
@@ -1381,7 +1408,7 @@ export function TodoPage({
                               disabled={busyTaskIds.includes(task.id) || task.id < 0}
                               onClick={() => void toggleTask(task)}
                             >
-                              {task.completed ? "✓ Checked" : "Check ✓"}
+                              {task.completed ? "Checked" : "Check"}
                             </button>
                             <button
                               type="button"
@@ -1434,7 +1461,10 @@ export function TodoPage({
 
         <section className="todo-forgot-card">
           <span className="todo-forgot-symbol" aria-hidden="true">
-            ✧
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 15" />
+            </svg>
           </span>
 
           <div>
@@ -1447,7 +1477,7 @@ export function TodoPage({
             className="todo-forgot-note"
             onClick={() => setShowNextStep((previous) => !previous)}
           >
-            {showNextStep ? "Hide suggestion ↑" : "What's next? →"}
+            {showNextStep ? "Hide suggestion" : "What's next?"}
           </button>
 
           {showNextStep && (
@@ -1484,7 +1514,7 @@ export function TodoPage({
                   >
                     {busyTaskIds.includes(nextTask.id)
                       ? "Updating..."
-                      : "Check as completed ✓"}
+                      : "Check as completed"}
                   </button>
                 </>
               ) : (
@@ -1502,7 +1532,7 @@ export function TodoPage({
 
         <footer className="todo-footer">
           <span>Say it once, check it off.</span>
-          <span>TICKSY BY WOICELY ✓</span>
+          <span>TICKSY BY WOICELY</span>
         </footer>
       </main>
     </div>

@@ -67,7 +67,7 @@ function stripPoliteAndWakePrefixes(input: string): string {
     prev = cur;
     cur = cur
       .replace(
-        /^(?:(?:hi|hello|hey|ok|okay|please)\s+)?(?:echo|woicely|woicly|assistant|ticksy|ticky|fluencia|nesta|notebloom)[,:\s]+/i,
+        /^(?:(?:hi|hello|hey|ok|okay|please)\s+)?(?:echo|woicely|woicly|assistant|ticksy|ticky|fluencia|fluentia|notebloom)[,:\s]+/i,
         "",
       )
       .replace(
@@ -195,38 +195,7 @@ export function parseGlobalVoiceCommand(
     };
   }
 
-  // 4. Open Nesta / elderly care
-  const openNestaMatch = stripped.match(
-    new RegExp(
-      `^${NAV_VERBS}(?:\\s+to)?\\s+(?:nesta|elderly\\s*care|care\\s*companion)(?:[,:\\s]+(?:and\\s+)?(.+))?$`,
-      "i",
-    ),
-  );
-  if (openNestaMatch) {
-    const rest = openNestaMatch[1]?.trim();
-    return {
-      type: "open_agent",
-      agentId: "nesta",
-      forwardText: rest,
-      spokenConfirmation: "Opening Nesta.",
-    };
-  }
-
-  if (
-    currentAgentId !== "nesta" &&
-    /^(?:do\s+my\s+check[\s-]?in|start\s+(?:my\s+)?check[\s-]?in|alert\s+my\s+caregiver|call\s+my\s+caregiver)[?.!]*$/i.test(
-      stripped,
-    )
-  ) {
-    return {
-      type: "open_agent",
-      agentId: "nesta",
-      forwardText: stripped,
-      spokenConfirmation: "Opening Nesta.",
-    };
-  }
-
-  // 5. Open Ticksy / To-Do List ("I need to see my todo list today", "move to Ticksy")
+  // 4. Open Ticksy / To-Do List ("I need to see my todo list today", "move to Ticksy")
   const openTicksyMatch = stripped.match(
     /^(?:open|switch\s+to|move(?:\s+me)?\s+to|go\s+to|take(?:\s+me)?\s+to|use|show(?:\s+me)?|see|check|view|talk\s+to|speak\s+to|what(?:'s| is)\s+on)\s+(?:my\s+)?(?:ticksy|ticky|to[\s-]?do(?:\s+list)?|checklist|tasks?|my\s+list)(?:\s+today)?(?:[,:\s]+(?:and\s+)?(.+))?[?.!]*$/i,
   );

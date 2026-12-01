@@ -44,7 +44,8 @@ class AgentRegistryTests(unittest.TestCase):
         self.assertEqual(len(loaded), len(manifest_paths))
 
         loaded_ids = {agent.id for agent in loaded}
-        self.assertTrue({"echo", "nesta", "translator"}.issubset(loaded_ids))
+        self.assertTrue({"echo", "translator", "todo", "notebloom"}.issubset(loaded_ids))
+        self.assertNotIn("nesta", loaded_ids)
         self.assertNotIn("notes", loaded_ids)
         self.assertNotIn("vyapar", loaded_ids)
 

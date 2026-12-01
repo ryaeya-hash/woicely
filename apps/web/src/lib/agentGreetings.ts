@@ -46,12 +46,6 @@ const AGENT_GREETING_POOLS: Record<string, readonly GreetingTemplate[]> = {
     (name) => `Welcome back, ${name}! Tell NoteBloom what you want to capture today.`,
     (name) => `Hi ${name}, I'm NoteBloom — ready whenever you want to start your notes!`,
   ],
-  nesta: [
-    (name) => `Hello ${name}, I'm Nesta. How are you feeling today?`,
-    (name) => `Hi ${name}, Nesta here — lovely to hear you. Have you had water or medicines?`,
-    (name) => `Good to see you, ${name}. I'm Nesta — tell me how your day is going.`,
-    (name) => `Hello ${name}, I'm Nesta, right here with you for a quick check-in.`,
-  ],
 };
 
 /**

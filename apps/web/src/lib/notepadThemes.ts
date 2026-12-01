@@ -31,7 +31,6 @@ export interface ColorPreset {
 export interface PatternPreset {
   id: Exclude<NotepadPatternId, "custom">;
   label: string;
-  emoji: string;
   baseColor: string;
 }
 
@@ -60,11 +59,11 @@ export const DARK_PRESETS: readonly ColorPreset[] = [
 ];
 
 export const PATTERN_PRESETS: readonly PatternPreset[] = [
-  { id: "ruled", label: "Classic Pad", emoji: "📝", baseColor: "#FDF3D7" },
-  { id: "bananas", label: "Sunny Bananas", emoji: "🍌", baseColor: "#FFFDF3" },
-  { id: "florals", label: "Spring Florals", emoji: "🌸", baseColor: "#FFF9FC" },
-  { id: "pines", label: "Pine Trees", emoji: "🌲", baseColor: "#F6FBF7" },
-  { id: "leaves", label: "Autumn Leaves", emoji: "🍂", baseColor: "#FFF9F2" },
+  { id: "ruled", label: "Classic Pad", baseColor: "#FDF3D7" },
+  { id: "bananas", label: "Sunny Bananas", baseColor: "#FFFDF3" },
+  { id: "florals", label: "Spring Florals", baseColor: "#FFF9FC" },
+  { id: "pines", label: "Pine Trees", baseColor: "#F6FBF7" },
+  { id: "leaves", label: "Autumn Leaves", baseColor: "#FFF9F2" },
 ];
 
 export const PEN_INK_OPTIONS: readonly PenInkOption[] = [
@@ -238,18 +237,6 @@ function buildCheckeredSvg(fillHex: string): string {
   `);
 }
 
-function buildTextMotifSvg(glyph: string, colorHex: string): string {
-  const safeGlyph = glyph.replace(/[<>&"']/g, "");
-  return svgDataUrl(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-      <g opacity="0.32" fill="${colorHex}" font-family="system-ui, sans-serif" font-size="22" font-weight="700">
-        <text x="16" y="34">${safeGlyph}</text>
-        <text x="58" y="78">${safeGlyph}</text>
-      </g>
-    </svg>
-  `);
-}
-
 function buildUniversalBadgePatternSvg(label: string, fillHex: string, strokeHex: string): string {
   const tag = label.replace(/[<>&"']/g, "").slice(0, 10);
   return svgDataUrl(`
@@ -342,24 +329,24 @@ const SPOKEN_COLOR_MAP: Record<
   cream: { tint: "#D97706", paperPastel: "#FDF3D7", paperDark: "#1E293B", stroke: "#92400E" },
 };
 
-const EXTENDED_EMOJI_MOTIFS: Array<[RegExp, string, string]> = [
-  [/\b(?:unicorn|unicorns)\b/i, "🦄", "Unicorns"],
-  [/\b(?:butterfly|butterflies)\b/i, "🦋", "Butterflies"],
-  [/\b(?:cat|cats|kitty|kitties)\b/i, "🐱", "Cute cats"],
-  [/\b(?:dog|dogs|puppy|puppies|paw|paws)\b/i, "🐾", "Paw prints"],
-  [/\b(?:cloud|clouds|cloudy)\b/i, "☁", "Fluffy clouds"],
-  [/\b(?:moon|crescent)\b/i, "🌙", "Crescent moons"],
-  [/\b(?:sun|sunny|sunshine)\b/i, "☀", "Sunshine"],
-  [/\b(?:cherry|cherries)\b/i, "🍒", "Cherries"],
-  [/\b(?:strawberry|strawberries)\b/i, "🍓", "Strawberries"],
-  [/\b(?:coffee|latte|tea|cup)\b/i, "☕", "Coffee cups"],
-  [/\b(?:crown|crowns|royal)\b/i, "👑", "Crowns"],
-  [/\b(?:music|melody|musical)\b/i, "♪", "Music notes"],
-  [/\b(?:smile|smiley|happy)\b/i, "☺", "Smiles"],
-  [/\b(?:sparkle|sparkles|glitter)\b/i, "✦", "Sparkles"],
-  [/\b(?:book|books|study)\b/i, "📖", "Study books"],
-  [/\b(?:lightning|bolt|bolts)\b/i, "⚡", "Lightning"],
-  [/\b(?:snowflake|snowflakes|snow)\b/i, "❄", "Snowflakes"],
+const EXTENDED_TOPIC_MOTIFS: Array<[RegExp, string]> = [
+  [/\b(?:unicorn|unicorns)\b/i, "Unicorns"],
+  [/\b(?:butterfly|butterflies)\b/i, "Butterflies"],
+  [/\b(?:cat|cats|kitty|kitties)\b/i, "Cute cats"],
+  [/\b(?:dog|dogs|puppy|puppies|paw|paws)\b/i, "Paw prints"],
+  [/\b(?:cloud|clouds|cloudy)\b/i, "Fluffy clouds"],
+  [/\b(?:moon|crescent)\b/i, "Crescent moons"],
+  [/\b(?:sun|sunny|sunshine)\b/i, "Sunshine"],
+  [/\b(?:cherry|cherries)\b/i, "Cherries"],
+  [/\b(?:strawberry|strawberries)\b/i, "Strawberries"],
+  [/\b(?:coffee|latte|tea|cup)\b/i, "Coffee cups"],
+  [/\b(?:crown|crowns|royal)\b/i, "Crowns"],
+  [/\b(?:music|melody|musical)\b/i, "Music notes"],
+  [/\b(?:smile|smiley|happy)\b/i, "Smiles"],
+  [/\b(?:sparkle|sparkles|glitter)\b/i, "Sparkles"],
+  [/\b(?:book|books|study)\b/i, "Study books"],
+  [/\b(?:lightning|bolt|bolts)\b/i, "Lightning"],
+  [/\b(?:snowflake|snowflakes|snow)\b/i, "Snowflakes"],
 ];
 
 function extractCustomTopicLabel(rawPrompt: string): string {
@@ -568,11 +555,16 @@ export function generateCustomStyleFromVoice(rawPrompt: string): {
     };
   }
 
-  for (const [re, glyph, label] of EXTENDED_EMOJI_MOTIFS) {
+  for (const [re, label] of EXTENDED_TOPIC_MOTIFS) {
     if (re.test(lower)) {
+      const display = matchedColorName ? `${matchedColorName} ${label}` : label;
       return makeCustom(
-        buildTextMotifSvg(glyph, colorMeta?.stroke ?? "#2563EB"),
-        matchedColorName ? `${matchedColorName} ${label}` : label,
+        buildUniversalBadgePatternSvg(
+          display,
+          colorMeta?.tint ?? "#93C5FD",
+          colorMeta?.stroke ?? "#2563EB",
+        ),
+        display,
         basePaperColor,
       );
     }

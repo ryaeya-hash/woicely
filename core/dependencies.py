@@ -25,12 +25,7 @@ def get_current_user_id(
         )
 
     settings = get_settings()
-    secret = settings.jwt_secret.strip()
-    if not secret:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Server authentication is not configured. Set JWT_SECRET in .env.",
-        )
+    secret = settings.effective_jwt_secret
 
     try:
         payload = jwt.decode(

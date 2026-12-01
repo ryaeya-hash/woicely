@@ -24,7 +24,7 @@ class NoteInput(BaseModel):
     content: str = Field(default="", max_length=100_000)
     transcript: str = Field(default="", max_length=100_000)
     theme: str = "floral"
-    handwriting: str = "clean"
+    handwriting: str = "cursive"
     diagrams: list[dict] = Field(default_factory=list, max_length=30)
 
     def validate_choices(self):

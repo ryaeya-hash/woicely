@@ -156,6 +156,28 @@ class AuthEndpointTests(unittest.TestCase):
                 )
             self.assertEqual(bad_token.exception.status_code, 401)
 
+    def test_auth_works_when_jwt_secret_is_unset(self) -> None:
+        os.environ["JWT_SECRET"] = ""
+        get_settings.cache_clear()
+        with self.SessionLocal() as db:
+            reg_res = register(
+                RegisterRequest(
+                    name="No Env User",
+                    email="noenv@example.com",
+                    password="password123",
+                ),
+                db=db,
+            )
+            self.assertTrue(reg_res.access_token)
+            current_user = get_current_user(
+                credentials=HTTPAuthorizationCredentials(
+                    scheme="Bearer",
+                    credentials=reg_res.access_token,
+                ),
+                db=db,
+            )
+            self.assertEqual(current_user.email, "noenv@example.com")
+
 
 if __name__ == "__main__":
     unittest.main()
