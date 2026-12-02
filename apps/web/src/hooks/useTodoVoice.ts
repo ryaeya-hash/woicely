@@ -30,7 +30,7 @@ interface UseTodoVoiceOptions {
   onCompleteByTitle: (query: string) => Promise<string | null>;
   onUncompleteByTitle: (query: string) => Promise<string | null>;
   onCustomizeNotepad: (prompt: string) => string | null;
-  onReadSummary: () => string;
+  onReadSummary: (scope: "all" | "today" | "completed_today" | "important" | "next") => string;
   onSelectView: (view: "today" | "upcoming" | "completed" | "all") => void;
   onRouteCommand?: (action: VoiceCommandAction) => void;
 }
@@ -275,8 +275,20 @@ export function useTodoVoice({
 
         if (cmd.type === "stop_listening") {
           setTranscript("");
-          setMessage("Voice paused. Tap Start live voice anytime.");
-          stopVoice();
+          setMessage("Your list session has ended. Tap Start live voice anytime to continue.");
+          speakShort("All right. Your list session is finished. You can start again whenever you're ready.", false);
+          activeRef.current = false;
+          clearRestartTimer();
+          service.stopListening();
+          return;
+        }
+
+        if (cmd.type === "start_list") {
+          setTranscript("");
+          activeRef.current = true;
+          const reply = "Of course! I'm listening. Tell me what you need to get done.";
+          setMessage(reply);
+          speakShort(reply, true);
           return;
         }
 
@@ -289,8 +301,10 @@ export function useTodoVoice({
 
         if (cmd.type === "read_summary") {
           setTranscript("");
-          callbacksRef.current.onSelectView("today");
-          const summary = callbacksRef.current.onReadSummary();
+          callbacksRef.current.onSelectView(
+            cmd.scope === "completed_today" ? "completed" : cmd.scope === "all" ? "all" : "today",
+          );
+          const summary = callbacksRef.current.onReadSummary(cmd.scope);
           setMessage(summary);
           speakShort(summary, true);
           return;
@@ -400,7 +414,7 @@ export function useTodoVoice({
           const reply =
             addedTitles.length === 1
               ? `Added ${addedTitles[0]}.`
-              : `Added ${addedTitles.length} items.`;
+              : `Added ${addedTitles.length} tasks: ${addedTitles.join(", ")}.`;
           setMessage(reply);
           speakShort(reply, true);
         });

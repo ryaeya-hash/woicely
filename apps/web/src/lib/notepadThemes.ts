@@ -326,6 +326,7 @@ const SPOKEN_COLOR_MAP: Record<
   orange: { tint: "#FB923C", paperPastel: "#FFF4EB", paperDark: "#29180E", stroke: "#C2410C" },
   red: { tint: "#F87171", paperPastel: "#FEF2F2", paperDark: "#2A1215", stroke: "#B91C1C" },
   brown: { tint: "#D97706", paperPastel: "#FDF3E7", paperDark: "#231A16", stroke: "#78350F" },
+  burgundy: { tint: "#9F1239", paperPastel: "#FCE7EF", paperDark: "#2B0B18", stroke: "#881337" },
   cream: { tint: "#D97706", paperPastel: "#FDF3D7", paperDark: "#1E293B", stroke: "#92400E" },
 };
 
