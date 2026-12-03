@@ -6,6 +6,11 @@ import {
 export interface ExtractedChecklistItem {
   title: string;
   dueToday: boolean;
+  dueDate?: string | null;
+  dueTime?: string | null;
+  recurrence?: "daily" | "weekdays" | "weekly" | "monthly" | null;
+  category?: string;
+  priority?: 1 | 2 | 3;
 }
 
 export type TodoVoiceCommand =
@@ -15,8 +20,9 @@ export type TodoVoiceCommand =
   | { type: "edit"; targetQuery: string; newTitle: string }
   | { type: "notepad_style"; prompt: string }
   | { type: "view"; view: "today" | "upcoming" | "completed" | "all" }
-  | { type: "read_summary" }
+  | { type: "read_summary"; scope: "all" | "today" | "completed_today" | "important" | "next" }
   | { type: "stop_listening" }
+  | { type: "start_list" }
   | { type: "chat"; reply: string }
   | { type: "route"; action: VoiceCommandAction }
   | { type: "add"; items: ExtractedChecklistItem[] };
@@ -115,6 +121,65 @@ function polishSecretaryMeaning(chunk: string): string {
     .trim();
 }
 
+function dateForWeekday(dayName: string, base = new Date()): string {
+  const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const target = days.indexOf(dayName.toLowerCase());
+  const date = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  let delta = (target - date.getDay() + 7) % 7;
+  if (delta === 0) delta = 7;
+  date.setDate(date.getDate() + delta);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function taskMetadata(raw: string): Omit<ExtractedChecklistItem, "title"> & { cleanTitle: string } {
+  let cleanTitle = raw.trim();
+  const lower = cleanTitle.toLowerCase();
+  let dueDate: string | null = null;
+  let recurrence: ExtractedChecklistItem["recurrence"] = null;
+  let dueTime: string | null = null;
+
+  if (/\b(?:every day|daily|every morning|every evening|each day)\b/i.test(lower)) recurrence = "daily";
+  else if (/\b(?:every weekday|weekdays)\b/i.test(lower)) recurrence = "weekdays";
+  else if (/\b(?:every week|weekly|every monday|every tuesday|every wednesday|every thursday|every friday|every saturday|every sunday)\b/i.test(lower)) recurrence = "weekly";
+  else if (/\b(?:every month|monthly)\b/i.test(lower)) recurrence = "monthly";
+
+  if (/\btomorrow\b/i.test(lower)) {
+    const d = new Date(); d.setDate(d.getDate() + 1);
+    dueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  } else if (/\btoday|tonight\b/i.test(lower)) {
+    const d = new Date(); dueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  } else {
+    const weekday = lower.match(/\b(?:on|by)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    if (weekday) dueDate = dateForWeekday(weekday[1]);
+  }
+
+  const time = lower.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i);
+  if (time) {
+    let hour = Number(time[1]) % 12;
+    if (/p/i.test(time[3])) hour += 12;
+    dueTime = `${String(hour).padStart(2, "0")}:${time[2] || "00"}`;
+  }
+
+  cleanTitle = cleanTitle
+    .replace(/\b(?:tomorrow|today|tonight)\b/gi, "")
+    .replace(/\b(?:on|by)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, "")
+    .replace(/\b(?:every day|daily|every morning|every evening|each day|every weekday|weekdays|every week|weekly|every monday|every tuesday|every wednesday|every thursday|every friday|every saturday|every sunday|every month|monthly)\b/gi, "")
+    .replace(/\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/gi, "")
+    .replace(/\s+/g, " ").replace(/[\s,;:.-]+$/, "").trim();
+
+  if (recurrence && !dueDate) {
+    const d = new Date();
+    dueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  const category = /\b(?:doctor|appointment|dentist|medicine|health)\b/i.test(raw) ? "Health"
+    : /\b(?:groceries|grocery|shopping|buy)\b/i.test(raw) ? "Shopping"
+    : /\b(?:assignment|study|homework|exam|class)\b/i.test(raw) ? "Study"
+    : /\b(?:bill|electricity|rent|payment|pay)\b/i.test(raw) ? "Finance" : "Personal";
+  const priority: 1 | 2 | 3 = /\b(?:urgent|important|high priority|asap)\b/i.test(raw) ? 1 : /\b(?:low priority|not important)\b/i.test(raw) ? 3 : 2;
+  return { cleanTitle, dueToday: Boolean(dueDate && dueDate === (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })()), dueDate, dueTime, recurrence, category, priority };
+}
+
 /**
  * Intelligent voice secretary extractor:
  * Strips disfluencies, stutters, and intro phrases while preserving dates,
@@ -161,12 +226,19 @@ export function extractShortChecklistItems(
       return chunk.length >= 2;
     });
 
-  return rawChunks.map((item) => ({
-    title: item.charAt(0).toUpperCase() + item.slice(1),
-    dueToday: /\btoday\b|\btonight\b|\bthis\s+(?:morning|afternoon|evening)\b/i.test(
-      item,
-    ),
-  }));
+  return rawChunks.map((item) => {
+    const metadata = taskMetadata(item);
+    const title = metadata.cleanTitle || item;
+    return {
+      title: title.charAt(0).toUpperCase() + title.slice(1),
+      dueToday: metadata.dueToday,
+      dueDate: metadata.dueDate,
+      dueTime: metadata.dueTime,
+      recurrence: metadata.recurrence,
+      category: metadata.category,
+      priority: metadata.priority,
+    };
+  });
 }
 
 /**
@@ -184,7 +256,7 @@ export function parseTodoVoiceCommand(
   }
 
   const cleanedRaw = trimmedRaw
-    .replace(/^(?:(?:hi|hello|hey|ok|okay)\s+)?(?:ticksy|ticky)[,:\s]+/i, "")
+    .replace(/^(?:(?:hi|hello|hey|ok|okay)\s+)?(?:woicely|woicly|ticksy|ticky)[,:\s]+/i, "")
     .replace(/^(?:um+|uh+|umm+|well|so|like)[,.\s]+/i, "")
     .trim();
   if (!cleanedRaw) {
@@ -196,6 +268,13 @@ export function parseTodoVoiceCommand(
 
   // 1. Stop mic voice command
   if (/^(?:stop\s+listening|stop\s+voice|pause\s+listening|be\s+quiet|mute)[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "stop_listening" };
+  }
+
+  if (/^(?:hey\s+)?(?:start|begin|open)\s+(?:my\s+)?(?:to[ -]?do\s+)?list[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "start_list" };
+  }
+  if (/^(?:i'?m\s+done\s+(?:adding\s+)?tasks?|done\s+adding\s+tasks?|stop\s+(?:my\s+)?list|finish\s+(?:my\s+)?list)[?.!]*$/i.test(cleanedRaw)) {
     return { type: "stop_listening" };
   }
 
@@ -233,7 +312,7 @@ export function parseTodoVoiceCommand(
       cleanedRaw,
     );
   const mentionsNotepadOrVisual =
-    /(?:\bnotepad\b|\bpattern\b|\bpatterns\b|\bwallpaper\b|\bbackground\b|\btheme\b|\bpaper\b|\bpen\s*(?:colour|color)?\b|\bink\b|\brainbow\b|\bteddy\b|\bbananas?\b|\bhearts?\b|\bstars?\b|\bbutterfl(?:y|ies)\b|\bflowers?\b|\bflorals?\b|\bclouds?\b|\bpines?\b|\bleaves?\b)/i.test(
+    /(?:\bnotepad\b|\bpattern\b|\bpatterns\b|\bwallpaper\b|\bbackground\b|\btheme\b|\bpaper\b|\bpen\s*(?:colour|color)?\b|\bink\b|\brainbow\b|\bteddy\b|\bbananas?\b|\bhearts?\b|\bstars?\b|\bbutterfl(?:y|ies)\b|\bflowers?\b|\bflorals?\b|\bdots?\b|\bpolka\b|\bclouds?\b|\bpines?\b|\bleaves?\b)/i.test(
       cleanedRaw,
     );
   const hasStyleChangeVerb =
@@ -242,7 +321,7 @@ export function parseTodoVoiceCommand(
     );
   if (
     (isExplicitVisualVerb && mentionsNotepadOrVisual) ||
-    (/(?:\bnotepad\b|\bpattern\b|\bbackground\b|\bpaper\b|\bpen\s*(?:colour|color)?\b|\bink\b)/i.test(
+    (/(?:\bnotepad\b|\bpattern\b|\bbackground\b|\btheme\b|\bpaper\b|\bpen\s*(?:colour|color)?\b|\bink\b)/i.test(
       cleanedRaw,
     ) &&
       hasStyleChangeVerb)
@@ -251,12 +330,20 @@ export function parseTodoVoiceCommand(
   }
 
   // 5. Read back tasks / check what's on the list
-  if (
-    /^(?:what(?:'s| is| are)\s+(?:on\s+)?my\s+(?:to[\s-]?do\s+list|tasks?|list|notepad)|read\s+(?:my\s+)?(?:to[\s-]?do\s+list|tasks?|list)|how\s+many\s+tasks|what\s+do\s+i\s+need\s+to\s+do)[?.!]*$/i.test(
-      cleanedRaw,
-    )
-  ) {
-    return { type: "read_summary" };
+  if (/^what\s+have\s+i\s+completed\s+today[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "read_summary", scope: "completed_today" };
+  }
+  if (/^what\s+is\s+important\s+today[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "read_summary", scope: "important" };
+  }
+  if (/^(?:what(?:'s|\s+is)\s+next|what\s+should\s+i\s+do\s+next)[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "read_summary", scope: "next" };
+  }
+  if (/^(?:what\s+do\s+i\s+have\s+left\s+today|what\s+is\s+left\s+today|i\s+forgot\s+what\s+i\s+(?:was\s+doing|was\s+supposed\s+to\s+do)(?:\s+today)?)[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "read_summary", scope: "today" };
+  }
+  if (/^(?:what(?:'s| is| are)\s+(?:on\s+)?my\s+(?:to[\s-]?do\s+list|tasks?|list|notepad)|read\s+(?:my\s+)?(?:to[\s-]?do\s+list|tasks?|list)|how\s+many\s+tasks|what\s+do\s+i\s+need\s+to\s+do|read\s+my\s+list\s+again)[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "read_summary", scope: "all" };
   }
 
   // 6. Edit / Rename existing task by voice
@@ -297,6 +384,13 @@ export function parseTodoVoiceCommand(
   }
 
   // 9. Check / Complete task by voice
+  const markNamedComplete = cleanedRaw.match(
+    /^(?:please\s+)?mark\s+(.+?)\s+as\s+(?:done|complete|completed|checked)[?.!]*$/i,
+  );
+  if (markNamedComplete?.[1]) {
+    return { type: "complete", query: markNamedComplete[1].trim() };
+  }
+
   const completeMatch = cleanedRaw.match(
     /^(?:please\s+)?(?:check(?:\s+off)?|tick(?:\s+off)?|mark(?:\s+as)?\s+(?:done|complete|completed|checked)|complete|finish|finished|i\s+(?:did|finished|completed))\s+(.+?)(?:\s+as\s+(?:done|complete|completed|checked))?[?.!]*$/i,
   );
@@ -335,7 +429,12 @@ export function parseTodoVoiceCommand(
     };
   }
 
-  // 12. Secretary extraction -> concise checklist items
+  // 12. Incomplete add requests need a task description, not a placeholder task.
+  if (/^(?:add|create|make)\s+(?:a\s+)?(?:new\s+)?(?:task|to[ -]?do)(?:\s+(?:(?:for|on)\s+)?(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)?)?[?.!]*$/i.test(cleanedRaw)) {
+    return { type: "chat", reply: "Sure! What would you like the task to be?" };
+  }
+
+  // 13. Secretary extraction -> concise checklist items
   const items = extractShortChecklistItems(trimmedRaw);
   if (items.length === 0) {
     return {

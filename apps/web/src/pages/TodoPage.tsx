@@ -291,11 +291,11 @@ export function TodoPage({
           id: tempId,
           title: item.title,
           notes: null,
-          category: "Personal",
-          priority: 2,
-          due_date: item.dueToday ? todayDate : null,
-          due_time: null,
-          recurrence: null,
+          category: item.category ?? "Personal",
+          priority: item.priority ?? 2,
+          due_date: item.dueDate ?? (item.dueToday ? todayDate : null),
+          due_time: item.dueTime ?? null,
+          recurrence: item.recurrence ?? null,
           completed: false,
           completed_at: null,
           created_at: nowIso,
@@ -315,9 +315,11 @@ export function TodoPage({
         try {
           const saved = await createTask({
             title: pair.item.title,
-            category: "Personal",
-            priority: 2,
-            due_date: pair.item.dueToday ? todayDate : null,
+            category: pair.item.category ?? "Personal",
+            priority: pair.item.priority ?? 2,
+            due_date: pair.item.dueDate ?? (pair.item.dueToday ? todayDate : null),
+            due_time: pair.item.dueTime ?? null,
+            recurrence: pair.item.recurrence ?? null,
           });
           setTasks((previous) =>
             previous.map((t) => (t.id === pair.tempId ? saved : t)),
@@ -464,6 +466,18 @@ export function TodoPage({
 
   const handleCustomizeNotepad = useCallback(
     (prompt: string): string | null => {
+      if (/\b(?:another|different|new)\s+pattern\b/i.test(prompt)) {
+        const cycle = ["bananas", "florals", "pines", "leaves"] as const;
+        const currentIndex = cycle.indexOf(notepad.pattern as (typeof cycle)[number]);
+        const nextPattern = cycle[(currentIndex + 1 + cycle.length) % cycle.length];
+        const nextSelection: NotepadSelection = {
+          category: "pattern",
+          color: notepad.color,
+          pattern: nextPattern,
+        };
+        updateNotepad(nextSelection);
+        return `Changed your notepad to a different ${nextPattern} pattern.`;
+      }
       const generated = generateCustomStyleFromVoice(prompt);
       if (!generated) return null;
       const nextSel = generated.notepad;
@@ -486,18 +500,24 @@ export function TodoPage({
     [notepad, penColor],
   );
 
-  const handleReadSummary = useCallback((): string => {
-    const pending = tasksRef.current.filter((t) => !t.completed);
-    if (pending.length === 0) {
-      return "Your today checklist is clear!";
+  const handleReadSummary = useCallback((scope: "all" | "today" | "completed_today" | "important" | "next"): string => {
+    const all = tasksRef.current;
+    const today = getLocalDate();
+    const todayTasks = all.filter((task) => task.due_date === today);
+    let selected = scope === "all" ? all.filter((task) => !task.completed)
+      : scope === "completed_today" ? all.filter((task) => task.completed && task.completed_at?.slice(0, 10) === today)
+      : scope === "important" ? todayTasks.filter((task) => !task.completed && task.priority === 1)
+      : scope === "next" ? all.filter((task) => !task.completed).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999")).slice(0, 1)
+      : todayTasks.filter((task) => !task.completed);
+    if (selected.length === 0) {
+      if (scope === "completed_today") return "You haven't completed any tasks today yet.";
+      if (scope === "important") return "You have no high-priority tasks due today. You're doing great.";
+      if (scope === "next") return "You don't have any pending tasks. Enjoy the free time!";
+      return scope === "today" ? "You're all caught up for today. Nothing is left on your list." : "Your list is clear. You have no pending tasks.";
     }
-    const sample = pending
-      .slice(0, 4)
-      .map((t) => t.title)
-      .join(", ");
-    return `You have ${pending.length} pending ${
-      pending.length === 1 ? "task" : "tasks"
-    }: ${sample}.`;
+    const sample = selected.slice(0, 6).map((task) => task.title).join(", ");
+    const lead = scope === "completed_today" ? `You've completed ${selected.length} ${selected.length === 1 ? "task" : "tasks"} today` : scope === "important" ? `You have ${selected.length} important ${selected.length === 1 ? "task" : "tasks"} today` : scope === "next" ? "Your next task is" : `You have ${selected.length} ${selected.length === 1 ? "task" : "tasks"}`;
+    return `${lead}: ${sample}.`;
   }, []);
 
   const handleRouteCommand = useCallback(

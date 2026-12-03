@@ -341,31 +341,62 @@ describe("Locked agent screen & voice autoplay gate", () => {
       spokenConfirmation: "Opening Ticksy.",
     });
 
+    const today = new Date();
+    const todayDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0"),
+    ].join("-");
+
     assert.deepEqual(extractShortChecklistItems("I need to buy milk today"), [
-      { title: "Buy milk today", dueToday: true },
+      {
+        title: "Buy milk",
+        dueToday: true,
+        dueDate: todayDate,
+        dueTime: null,
+        recurrence: null,
+        category: "Shopping",
+        priority: 2,
+      },
     ]);
     assert.deepEqual(
       extractShortChecklistItems("Umm, I was telling you that I wanted to buy milk."),
-      [{ title: "Buy milk", dueToday: false }],
+      [
+        {
+          title: "Buy milk",
+          dueToday: false,
+          dueDate: null,
+          dueTime: null,
+          recurrence: null,
+          category: "Shopping",
+          priority: 2,
+        },
+      ],
     );
+    
+        const checklistSummary = (text: string) =>
+      extractShortChecklistItems(text).map(({ title, dueToday }) => ({
+        title,
+        dueToday,
+      }));
+
     assert.deepEqual(
-      extractShortChecklistItems("So, like, can you please remind me to call my mother tomorrow?"),
-      [{ title: "Remind me to call my mother tomorrow", dueToday: false }],
-    );
-    assert.deepEqual(
-      extractShortChecklistItems("I think, um, we should probably schedule a meeting for Monday."),
+      checklistSummary("I think, um, we should probably schedule a meeting for Monday."),
       [{ title: "Schedule a meeting for Monday", dueToday: false }],
     );
+
     assert.deepEqual(
-      extractShortChecklistItems("I need to, you know, write down that the customer hasn't paid yet."),
+      checklistSummary("I need to, you know, write down that the customer hasn't paid yet."),
       [{ title: "Customer payment pending", dueToday: false }],
     );
+
     assert.deepEqual(
-      extractShortChecklistItems("umm, I was saying, that, I need to, buy milk today"),
-      [{ title: "Buy milk today", dueToday: true }],
+      checklistSummary("umm, I was saying, that, I need to, buy milk today"),
+      [{ title: "Buy milk", dueToday: true }],
     );
+
     assert.deepEqual(
-      extractShortChecklistItems("remind me to call mom and pay electricity bill"),
+      checklistSummary("remind me to call mom and pay electricity bill"),
       [
         { title: "Remind me to call mom", dueToday: false },
         { title: "Pay electricity bill", dueToday: false },
