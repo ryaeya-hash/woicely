@@ -5,6 +5,47 @@
 
 import type { NoteBloomTheme } from "./notebloomVoiceParser.ts";
 
+export type NotebookSizeId = "campus" | "college" | "journal" | "pocket";
+
+export interface NotebookSizeOption {
+  id: NotebookSizeId;
+  title: string;
+  subtitle: string;
+  dimensionsHint: string;
+  iconScale: number;
+}
+
+export const NOTEBOOK_SIZE_OPTIONS: readonly NotebookSizeOption[] = [
+  {
+    id: "campus",
+    title: "Full Desk Ledger",
+    subtitle: "Wide spacious sheet for lectures, diagrams & tables",
+    dimensionsHint: "Large Desk",
+    iconScale: 1,
+  },
+  {
+    id: "college",
+    title: "Classic College Book",
+    subtitle: "Everyday spiral class notebook with wide margins",
+    dimensionsHint: "Medium Standard",
+    iconScale: 0.82,
+  },
+  {
+    id: "journal",
+    title: "Compact Study Journal",
+    subtitle: "Handy revision notebook for key chapters & formulas",
+    dimensionsHint: "Medium Compact",
+    iconScale: 0.68,
+  },
+  {
+    id: "pocket",
+    title: "Pocket Memo Pad",
+    subtitle: "Quick bite-sized notes, flashcards & checklists",
+    dimensionsHint: "Pocket Mini",
+    iconScale: 0.54,
+  },
+] as const;
+
 export interface NotebookCatalogState {
   notebooks: string[];
   activeNotebook: string;
@@ -12,6 +53,12 @@ export interface NotebookCatalogState {
   noteMeta: Record<string, { notebook: string; pageNumber: number }>;
   /** Tracks selected book/page theme per notebook name. */
   notebookThemes?: Record<string, NoteBloomTheme>;
+  /** Tracks physical college notebook size format per notebook name. */
+  notebookSizes?: Record<string, NotebookSizeId>;
+  /** Pinned / favourited note ids. */
+  favoriteNoteIds?: number[];
+  /** Pinned / favourited folder names. */
+  favoriteFolders?: string[];
 }
 
 export const DEFAULT_NOTEBOOK_NAME = "Book 1";
@@ -22,11 +69,14 @@ function storageKey(userName?: string | null): string {
 }
 
 export function loadNotebookCatalog(userName?: string | null): NotebookCatalogState {
-  const fallback: NotebookCatalogState = {
+    const fallback: NotebookCatalogState = {
     notebooks: [DEFAULT_NOTEBOOK_NAME],
     activeNotebook: DEFAULT_NOTEBOOK_NAME,
     noteMeta: {},
     notebookThemes: {},
+    notebookSizes: {},
+    favoriteNoteIds: [],
+    favoriteFolders: [],
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -76,7 +126,21 @@ export function loadNotebookCatalog(userName?: string | null): NotebookCatalogSt
         }
       }
     }
-    return { notebooks, activeNotebook, noteMeta, notebookThemes };
+    const notebookSizes: Record<string, NotebookSizeId> = {};
+    if (parsed.notebookSizes && typeof parsed.notebookSizes === "object") {
+      for (const [nb, sz] of Object.entries(parsed.notebookSizes)) {
+        if (nb.trim() && (sz === "campus" || sz === "college" || sz === "journal" || sz === "pocket")) {
+          notebookSizes[nb.trim()] = sz;
+        }
+      }
+    }
+    const favoriteNoteIds = Array.isArray(parsed.favoriteNoteIds)
+      ? Array.from(new Set(parsed.favoriteNoteIds.filter((id): id is number => typeof id === "number" && id > 0)))
+      : [];
+    const favoriteFolders = Array.isArray(parsed.favoriteFolders)
+      ? Array.from(new Set(parsed.favoriteFolders.filter((f): f is string => typeof f === "string" && f.trim().length > 0)))
+      : [];
+    return { notebooks, activeNotebook, noteMeta, notebookThemes, notebookSizes, favoriteNoteIds, favoriteFolders };
   } catch {
     return fallback;
   }

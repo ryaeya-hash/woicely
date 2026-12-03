@@ -20,6 +20,10 @@ import {
   unregisterAgentVoiceService,
 } from "../src/voice/index.ts";
 import { pickAgentGreeting } from "../src/lib/agentGreetings.ts";
+import {
+  NOTEBLOOM_GREETING_COUNT,
+  pickNoteBloomWelcomeGreeting,
+} from "../src/lib/notebloomGreetings.ts";
 import { getDefaultAgentId, setDefaultAgentId } from "../src/lib/defaultAgent.ts";
 import {
   generateCustomStyleFromVoice,
@@ -527,6 +531,35 @@ describe("Locked agent screen & voice autoplay gate", () => {
     assert.deepEqual(parseNoteBloomVoiceCommand("demo write"), {
       type: "demo_write",
     });
+    assert.deepEqual(parseNoteBloomVoiceCommand("hello comma how are you question mark"), {
+      type: "dictate",
+      text: "Hello, how are you?",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("exclamation"), {
+      type: "dictate",
+      text: "!",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("delete last word"), {
+      type: "delete_edit",
+      target: "word",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("clear page"), {
+      type: "delete_edit",
+      target: "all",
+    });
+    assert.deepEqual(parseNoteBloomVoiceCommand("create folder Chemistry"), {
+      type: "create_notebook",
+      name: "Chemistry",
+    });
+
+    assert.equal(NOTEBLOOM_GREETING_COUNT, 100);
+    const seenGreetings = new Set<string>();
+    for (let i = 0; i < 100; i += 1) {
+      const picked = pickNoteBloomWelcomeGreeting("Alreya", i);
+      assert.match(picked.text, /Alreya/);
+      seenGreetings.add(picked.text);
+    }
+    assert.equal(seenGreetings.size, 100);
   });
 
   it("blocks spoken autoplay until user taps in the app", () => {

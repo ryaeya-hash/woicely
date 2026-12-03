@@ -29,13 +29,14 @@ export type NoteBloomVoiceCommand =
   | { type: "copy" }
   | { type: "download"; format: "md" | "txt" | "pdf" }
   | { type: "delete_page" }
+  | { type: "delete_edit"; target: "word" | "sentence" | "line" | "all" }
   | { type: "dictate"; text: string };
 
 const POLITE_PREFIX_RE =
   /^(?:(?:hey|hi|hello|okay|ok)\s+)?(?:(?:notebloom|note\s+bloom)[,\s]+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i;
 
 const CHATTER_RE =
-  /^(?:(?:hi|hello|hey)(?:\s+there)?(?:\s+notebloom|\s+note\s+bloom)?|good\s+(?:morning|afternoon|evening)|how\s+are\s+you(?:\s+doing)?|thank\s+you(?:\s+so\s+much)?|thanks(?:\s+a\s+lot)?|ok|okay|got\s+it|sounds\s+good|alright|cool|awesome|nice)$/i;
+  /^(?:(?:hi|hello|hey)(?:\s+there)?\s+(?:notebloom|note\s+bloom)|how\s+are\s+you(?:\s+doing)?)$/i;
 
 const STOP_LISTENING_RE =
   /^(?:stop\s+listening|mute(?:\s+mic)?|pause\s+(?:listening|mic)|that'?s\s+all|never\s+mind)$/i;
@@ -78,33 +79,66 @@ const NUMBER_WORDS: Record<string, number> = {
 };
 
 function normalizeSpeechText(raw: string): string {
-  return raw.replace(/\s+/g, " ").replace(/^[\s,.!?-]+|[\s]+$/g, "").trim();
+  return raw.replace(/\s+/g, " ").trim();
 }
 
 function stripPolitePrefix(raw: string): string {
   return raw.replace(POLITE_PREFIX_RE, "").trim();
 }
 
-/** Clean conversational disfluencies while keeping technical terms, names, and numbers intact. */
+/**
+ * Convert spoken punctuation and layout phrases ("comma", "exclamation mark",
+ * "question mark", "new line", "new paragraph") into literal text marks like a
+ * keyboard voice dictation microphone.
+ */
+export function applySpokenPunctuation(raw: string): string {
+  let text = raw
+    .replace(/\b(?:new\s+paragraph|next\s+paragraph)\b/gi, "\n\n")
+    .replace(/\b(?:new\s+line|next\s+line|line\s+break)\b/gi, "\n")
+    .replace(/\b(?:bullet\s+point|new\s+bullet|add\s+bullet)\b/gi, "\n- ")
+    .replace(/\b(?:exclamation\s+mark|exclamation\s+point|exclamation)\b/gi, "!")
+    .replace(/\b(?:question\s+mark|interrogation\s+mark)\b/gi, "?")
+    .replace(/\b(?:full\s+stop|period)\b/gi, ".")
+    .replace(/\bcomma\b/gi, ",")
+    .replace(/\b(?:semi\s*colon)\b/gi, ";")
+    .replace(/\bcolon\b/gi, ":")
+    .replace(/\b(?:open\s+parenthesis|open\s+bracket)\b/gi, "(")
+    .replace(/\b(?:close\s+parenthesis|close\s+bracket)\b/gi, ")")
+    .replace(/\b(?:open\s+quote|open\s+quotation)\b/gi, "\"")
+    .replace(/\b(?:close\s+quote|close\s+quotation)\b/gi, "\"")
+    .replace(/\b(?:hyphen|dash)\b/gi, " - ");
+
+  // Collapse extra spaces while preserving intentional newlines.
+  text = text
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/[ \t]+([,.;!?):])/g, "$1")
+    .replace(/(\()[ \t]+/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return text;
+}
+
+/** Clean spoken dictation into ready-to-write text while preserving exact user words & punctuation. */
 export function cleanNoteDictation(raw: string): string {
   let text = normalizeSpeechText(raw);
   if (!text) return "";
 
   text = text
     .replace(/\b(?:um+|uh+|er+|ah+|hmm+|mm+)\b[,\s]*/gi, " ")
-    .replace(/\b(?:you\s+know|i\s+mean|kind\s+of|sort\s+of)\b[,\s]*/gi, " ")
+    .replace(/\b(?:you\s+know|i\s+mean)\b[,\s]*/gi, " ")
     .trim()
     .replace(
       /^(?:i\s+was\s+(?:just\s+)?(?:thinking|saying|telling\s+you)\s+(?:that\s+)?|what\s+i\s+wanted\s+to\s+(?:say|note|write)\s+(?:was|is)\s+(?:that\s+)?)/i,
       "",
-    )
-    .replace(/\b(\w+)(?:\s+\1\b)+/gi, "$1")
-    .replace(/\s+/g, " ")
-    .replace(/\s+([,.;!?])/g, "$1")
-    .trim();
+    );
 
-  if (!text) return "";
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  const punctuated = applySpokenPunctuation(text);
+  if (!punctuated) return "";
+  return /^[a-z]/.test(punctuated)
+    ? punctuated.charAt(0).toUpperCase() + punctuated.slice(1)
+    : punctuated;
 }
 
 /**
@@ -163,9 +197,9 @@ export function parseNoteBloomVoiceCommand(
     return { type: "demo_write" };
   }
 
-  // 4. Create / rename notebook
+  // 4. Create / rename notebook or folder
   const renameNbMatch = stripped.match(
-    /^(?:rename|change(?:\s+the)?\s+(?:book|notebook)\s+name|call\s+this\s+(?:book|notebook)|set\s+(?:book|notebook)\s+name)(?:\s+(?:the\s+|this\s+)?(?:book|notebook))?(?:\s+(?:to|as))?\s+(.+)$/i,
+    /^(?:rename|change(?:\s+the)?\s+(?:book|notebook|folder)\s+name|call\s+this\s+(?:book|notebook|folder)|set\s+(?:book|notebook|folder)\s+name)(?:\s+(?:the\s+|this\s+)?(?:book|notebook|folder))?(?:\s+(?:to|as))?\s+(.+)$/i,
   );
   if (renameNbMatch) {
     const name = renameNbMatch[1].replace(/^["']|["']$/g, "").replace(/[.!?]+$/, "").trim();
@@ -175,7 +209,7 @@ export function parseNoteBloomVoiceCommand(
   }
 
   const createNbMatch = stripped.match(
-    /^(?:create|make|start|add|open\s+a?\s*new)\s+(?:a\s+)?(?:new\s+)?notebook(?:\s+(?:called|named|for|titled))?\s+(.+)$/i,
+    /^(?:create|make|start|add|open\s+a?\s*new)\s+(?:a\s+)?(?:new\s+)?(?:notebook|folder)(?:\s+(?:called|named|for|titled))?\s+(.+)$/i,
   );
   if (createNbMatch) {
     const name = createNbMatch[1].replace(/^["']|["']$/g, "").replace(/[.!?]+$/, "").trim();
@@ -183,14 +217,14 @@ export function parseNoteBloomVoiceCommand(
       return { type: "create_notebook", name: name.charAt(0).toUpperCase() + name.slice(1) };
     }
   }
-  if (/^(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?notebook$/i.test(stripped)) {
+  if (/^(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?(?:notebook|folder)$/i.test(stripped)) {
     return { type: "create_notebook", name: "" };
   }
 
-  // 5. Switch / select notebook
+  // 5. Switch / select notebook or folder
   const selectNbMatch =
-    stripped.match(/^(?:open|switch\s+to|go\s+to|show|select)\s+(?:the\s+)?notebook\s+(.+)$/i) ||
-    stripped.match(/^(?:open|switch\s+to|go\s+to|show|select)\s+(?:my\s+)?(.+?)\s+notebook$/i);
+    stripped.match(/^(?:open|switch\s+to|go\s+to|show|select)\s+(?:the\s+)?(?:notebook|folder)\s+(.+)$/i) ||
+    stripped.match(/^(?:open|switch\s+to|go\s+to|show|select)\s+(?:my\s+)?(.+?)\s+(?:notebook|folder)$/i);
   if (selectNbMatch) {
     const name = selectNbMatch[1].replace(/[.!?]+$/, "").trim();
     if (name && !/^(?:page|theme|notes?)$/i.test(name)) {
@@ -310,10 +344,24 @@ export function parseNoteBloomVoiceCommand(
     return { type: "delete_page" };
   }
 
+  // 12b. Keyboard-style dictation editing commands ("delete", "delete last word", "delete line", "clear page")
+  if (/^(?:clear\s+(?:all|page|note|everything)|delete\s+(?:all|everything))$/i.test(stripped)) {
+    return { type: "delete_edit", target: "all" };
+  }
+  if (/^(?:delete|remove|clear)(?:\s+(?:the|last|this))?\s+line$/i.test(stripped)) {
+    return { type: "delete_edit", target: "line" };
+  }
+  if (/^(?:delete|remove|clear)(?:\s+(?:the|last|this))?\s+sentence$/i.test(stripped)) {
+    return { type: "delete_edit", target: "sentence" };
+  }
+  if (/^(?:delete(?:\s+(?:that|it|last\s+word|word))?|remove\s+(?:that|last\s+word)|backspace|undo(?:\s+last)?)$/i.test(stripped)) {
+    return { type: "delete_edit", target: "word" };
+  }
+
   // 13. Default: dictate cleanly onto the active notebook page
   const cleaned = cleanNoteDictation(cleanedRaw);
   if (!cleaned) {
-    return { type: "chat", reply: "Didn't catch enough words to write down — try speaking again." };
+    return { type: "dictate", text: "" };
   }
   return { type: "dictate", text: cleaned };
 }

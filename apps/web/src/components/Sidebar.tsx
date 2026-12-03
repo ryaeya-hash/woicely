@@ -12,7 +12,9 @@ interface SidebarProps {
   agentsError: string | null;
   activeTarget: ActiveNavTarget;
   isOpen: boolean;
+  isCollapsed?: boolean;
   onClose: () => void;
+  onToggleCollapse?: () => void;
   onSelectHome: () => void;
   onSelectAgent: (agentId: string) => void;
   onSelectSettings: () => void;
@@ -20,7 +22,7 @@ interface SidebarProps {
 }
 
 /**
- * Responsive navigation sidebar: fixed on desktop, slide-out drawer on mobile.
+ * Responsive navigation sidebar: collapsible on desktop, slide-out drawer on mobile.
  */
 export function Sidebar({
   agents,
@@ -28,7 +30,9 @@ export function Sidebar({
   agentsError,
   activeTarget,
   isOpen,
+  isCollapsed = false,
   onClose,
+  onToggleCollapse,
   onSelectHome,
   onSelectAgent,
   onSelectSettings,
@@ -65,9 +69,9 @@ export function Sidebar({
 
       <aside
         aria-label="Workspace navigation"
-        className={`theme-transition fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-300 ease-out lg:w-80 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`theme-transition fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-300 ease-out lg:w-80 ${
+          isCollapsed ? "md:hidden" : "md:sticky md:top-0 md:h-screen md:translate-x-0"
+        } ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         {/* Sidebar Header */}
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
@@ -82,23 +86,48 @@ export function Sidebar({
             <BrandLogo size="sm" showTitle />
           </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close navigation menu"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] md:hidden"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-5 w-5"
+          <div className="flex items-center gap-1.5">
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                title="Hide dashboard sidebar"
+                aria-label="Hide dashboard sidebar"
+                className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] md:inline-flex"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9 4v16" />
+                  <path d="m15 10-2 2 2 2" />
+                </svg>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close navigation menu"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] md:hidden"
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="h-5 w-5"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Navigation Links */}

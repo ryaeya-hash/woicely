@@ -53,6 +53,7 @@ export function HubPage({ section = "hub" }: HubPageProps) {
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const [agentsLoading, setAgentsLoading] = useState(true);
   const [agentsError, setAgentsError] = useState<string | null>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -243,7 +244,9 @@ export function HubPage({ section = "hub" }: HubPageProps) {
           agentsError={agentsError}
           activeTarget={activeTarget}
           isOpen={drawerOpen}
+          isCollapsed={sidebarHidden}
           onClose={() => setDrawerOpen(false)}
+          onToggleCollapse={() => setSidebarHidden((prev) => !prev)}
           onSelectHome={handleSelectHome}
           onSelectAgent={handleSelectAgent}
           onSelectSettings={handleSelectSettings}
@@ -306,6 +309,27 @@ export function HubPage({ section = "hub" }: HubPageProps) {
                   </svg>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => setSidebarHidden((prev) => !prev)}
+                  aria-label={sidebarHidden ? "Show dashboard sidebar" : "Hide dashboard sidebar"}
+                  aria-pressed={!sidebarHidden}
+                  className="theme-transition hidden h-10 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--surface-2)] md:inline-flex"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-4 w-4"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                  <span>{sidebarHidden ? "Show dashboard" : "Hide dashboard"}</span>
+                </button>
+
                 <div className="md:hidden">
                   <BrandLogo size="sm" />
                 </div>
@@ -339,7 +363,11 @@ export function HubPage({ section = "hub" }: HubPageProps) {
               <HomeWaveBackdrop variant={selectedAgent?.id ?? "home"} />
             )}
 
-            <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 md:px-12 md:py-14">
+            <div
+              className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-5 py-8 md:px-10 md:py-10 ${
+                sidebarHidden ? "max-w-[1440px]" : "max-w-6xl"
+              }`}
+            >
               <BackgroundActivityBanner
                 agents={agents}
                 activeViewingAgentId={activeViewingAgentId}
