@@ -11,12 +11,14 @@ export function HomeWaveBackdrop({ variant = "home" }: HomeWaveBackdropProps) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden opacity-45 dark:opacity-55"
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${
+        variant === "translator" ? "opacity-75 dark:opacity-85" : "opacity-45 dark:opacity-55"
+      }`}
       style={{
         maskImage:
-          "radial-gradient(ellipse 95% 85% at 50% 50%, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.45) 75%, rgba(0,0,0,0) 100%)",
+          "radial-gradient(ellipse 98% 92% at 50% 50%, rgba(0,0,0,1) 42%, rgba(0,0,0,0.6) 80%, rgba(0,0,0,0.08) 100%)",
         WebkitMaskImage:
-          "radial-gradient(ellipse 95% 85% at 50% 50%, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.45) 75%, rgba(0,0,0,0) 100%)",
+          "radial-gradient(ellipse 98% 92% at 50% 50%, rgba(0,0,0,1) 42%, rgba(0,0,0,0.6) 80%, rgba(0,0,0,0.08) 100%)",
       }}
     >
       <svg
@@ -122,37 +124,51 @@ export function HomeWaveBackdrop({ variant = "home" }: HomeWaveBackdropProps) {
             />
           </>
         ) : variant === "translator" ? (
-          /* Voice Translator: Dual interwoven harmonic frequency bridges */
+          /* Voice Translator: Dual interwoven harmonic frequency bridges & sweeping theme lines */
           <>
             <path
-              d="M-100 450 C 180 180, 420 720, 720 450 C 1020 180, 1260 720, 1540 450"
+              d="M-120 130 C 240 20, 560 250, 920 110 C 1180 10, 1360 150, 1580 70"
               stroke="url(#agent-wave-grad-1)"
               strokeWidth="2.4"
               strokeLinecap="round"
               className="wave-ribbon-1"
             />
             <path
+              d="M-100 450 C 180 180, 420 720, 720 450 C 1020 180, 1260 720, 1540 450"
+              stroke="url(#agent-wave-grad-1)"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              className="wave-ribbon-1"
+            />
+            <path
               d="M-100 450 C 180 720, 420 180, 720 450 C 1020 720, 1260 180, 1540 450"
               stroke="url(#agent-wave-grad-2)"
-              strokeWidth="2.4"
+              strokeWidth="2.8"
               strokeLinecap="round"
               className="wave-ribbon-2"
             />
             <path
               d="M-100 260 C 260 110, 520 410, 820 240 C 1100 80, 1300 320, 1540 200"
               stroke="url(#agent-wave-grad-1)"
-              strokeWidth="1.5"
+              strokeWidth="2"
               strokeLinecap="round"
-              opacity="0.7"
+              opacity="0.85"
               className="wave-ribbon-3"
             />
             <path
               d="M-100 660 C 260 800, 520 500, 820 670 C 1100 830, 1300 580, 1540 710"
               stroke="url(#agent-wave-grad-2)"
-              strokeWidth="1.5"
+              strokeWidth="2"
               strokeLinecap="round"
-              opacity="0.7"
+              opacity="0.85"
               className="wave-ribbon-4"
+            />
+            <path
+              d="M-120 820 C 280 700, 620 860, 980 740 C 1240 650, 1400 790, 1580 710"
+              stroke="url(#agent-wave-grad-2)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              className="wave-ribbon-2"
             />
           </>
         ) : variant === "vyapar" ? (

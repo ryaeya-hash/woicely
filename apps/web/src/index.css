@@ -6088,51 +6088,147 @@ body {
 /* ==========================================================================
    Fluencia Split-Pane Translator Studio (Matches Sketched Wireframe)
    ========================================================================== */
+@keyframes fl2OrbFlow {
+  0% {
+    background-position: 0% 50%
+  }
+  50% {
+    background-position: 100% 50%
+  }
+  100% {
+    background-position: 0% 50%
+  }
+}
+
+@keyframes fl2OrbFlowVertical {
+  0% {
+    background-position: 50% 0%
+  }
+  50% {
+    background-position: 50% 100%
+  }
+  100% {
+    background-position: 50% 0%
+  }
+}
+
 .fl2-shell {
-  --fl-border: color-mix(in srgb, #da48ad 44%, #8b5cf6);
+  --fl-border: color-mix(in srgb, #da48ad 52%, #8b5cf6);
   --fl-card: var(--surface);
   --fl-card-2: var(--surface-2);
   --fl-purple: #8b5cf6;
   --fl-pink: #be185d;
-  --fl-box-bg: linear-gradient(135deg, #fff5fa 0%, #f6efff 56%, #ffffff 100%);
-  --fl-box-surface: #ffffff;
-  --fl-box-soft: #f9effd;
+  --fl-box-bg: linear-gradient(135deg, rgba(255, 224, 240, .86) 0%, rgba(246, 224, 255, .86) 54%, rgba(235, 220, 255, .86) 100%);
+  --fl-box-surface: #fdf0f8;
+  --fl-box-soft: #f7e6fb;
   --fl-box-text: #260c21;
   --fl-box-muted: #6e4466;
-  --fl-box-border: #e5c6ea;
-  --fl-box-outline: color-mix(in srgb, #da48ad 58%, #8b5cf6);
+  --fl-box-border: #e2bce8;
+  --fl-box-outline: color-mix(in srgb, #da48ad 62%, #8b5cf6);
   display: flex;
   flex-direction: column;
   flex: 1;
   width: 100%;
-  min-height: calc(100vh - 110px);
-  gap: 14px;
-  color: var(--text)
+  min-height: calc(100vh - 104px);
+  gap: 16px;
+  color: var(--text);
+  position: relative
 }
 
-/* Top Bar: Left compact Voice Card | Center 4 Capture Tiles | Right History & Download Packages */
+/* Flowing Orb-Theme Gradient Border Helper (Leaves ::after free for hover tooltips) */
+.fl2-voice-card::before,
+.fl2-capture-tile::before,
+.fl2-icon-pill::before,
+.fl2-split-shell::before,
+.fl2-lang-btn::before,
+.fl2-integrate-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: linear-gradient(125deg, #ff4d6d, #da48ad, #8b5cf6, #ff4d6d);
+  background-size: 240% 240%;
+  animation: fl2OrbFlow 4.2s ease infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2
+}
+
+.fl2-split-shell::before {
+  padding: 2.5px
+}
+
+/* One-time 5-second Mute Notice Toast */
+.fl2-toast {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 390px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--fl-box-outline);
+  background: color-mix(in srgb, var(--surface) 92%, #8b5cf6 8%);
+  color: var(--text);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, .42)
+}
+
+.fl2-toast strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 750
+}
+
+.fl2-toast span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted)
+}
+
+.fl2-toast button {
+  border: 1px solid var(--fl-border);
+  border-radius: 999px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0
+}
+
+/* Top Bar: Voice Card stretches cleanly right up to Camera | Center 4 Capture Tiles | Top-Right History & Download */
 .fl2-top-row {
   display: grid;
-  grid-template-columns: minmax(250px, 285px) 1fr auto;
+  grid-template-columns: minmax(340px, 1.25fr) auto minmax(130px, .75fr);
   align-items: center;
-  gap: 16px
+  gap: 18px
 }
 
 .fl2-voice-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1.5px solid var(--fl-border);
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 0;
   background: var(--fl-card);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .22)
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .28)
 }
 
 .fl2-voice-top {
   display: flex;
   align-items: center;
-  gap: 12px
+  gap: 14px
 }
 
 .fl2-voice-meta {
@@ -6140,7 +6236,7 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px
+  gap: 4px
 }
 
 .fl2-listen-pill {
@@ -6148,10 +6244,10 @@ body {
   align-items: center;
   gap: 6px;
   align-self: flex-start;
-  padding: 2px 9px;
+  padding: 3px 11px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 750;
   border: 1px solid var(--fl-border);
   background: var(--fl-card-2);
   color: var(--text-muted)
@@ -6176,8 +6272,8 @@ body {
 
 .fl2-voice-sub {
   margin: 0;
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1.38;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -6186,29 +6282,29 @@ body {
 
 .fl2-voice-btns {
   display: flex;
-  gap: 8px
+  gap: 9px
 }
 
 .fl2-btn-primary {
   flex: 1;
   border: 0;
-  border-radius: 10px;
-  padding: 6px 10px;
+  border-radius: 12px;
+  padding: 9px 13px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 750;
   cursor: pointer
 }
 
 .fl2-btn-secondary {
-  border: 1px solid var(--fl-border);
-  border-radius: 10px;
-  padding: 6px 11px;
+  border: 1.5px solid var(--fl-border);
+  border-radius: 12px;
+  padding: 9px 14px;
   background: var(--fl-card-2);
   color: var(--text);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   cursor: pointer
 }
 
@@ -6221,12 +6317,12 @@ body {
 .fl2-quick-bar input {
   min-width: 0;
   flex: 1;
-  border: 1px solid var(--fl-border);
+  border: 1.5px solid var(--fl-border);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 8px 14px;
   background: var(--fl-card-2);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13.5px;
   outline: 0
 }
 
@@ -6235,8 +6331,8 @@ body {
 }
 
 .fl2-send-circle {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1.5px solid var(--fl-border);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
@@ -6253,8 +6349,8 @@ body {
 }
 
 .fl2-send-circle svg {
-  width: 14px;
-  height: 14px
+  width: 16px;
+  height: 16px
 }
 
 /* Hover Name Popups for Symbol-Only Buttons */
@@ -6312,22 +6408,23 @@ body {
 }
 
 .fl2-capture-tile {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 56px;
-  padding: 8px;
-  border-radius: 16px;
-  border: 1.5px solid var(--fl-box-outline);
+  width: 74px;
+  height: 64px;
+  padding: 10px;
+  border-radius: 18px;
+  border: 0;
   background: var(--fl-card);
   color: var(--text);
   cursor: pointer;
-  transition: transform .15s ease, border-color .15s ease, background .15s ease
+  transition: transform .15s ease, background .15s ease
 }
 
 .fl2-capture-tile svg {
-  width: 24px;
-  height: 24px;
+  width: 27px;
+  height: 27px;
   color: var(--accent-2)
 }
 
@@ -6337,7 +6434,6 @@ body {
 
 .fl2-capture-tile:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
 }
 
@@ -6345,26 +6441,27 @@ body {
 .fl2-top-actions {
   display: flex;
   align-items: center;
-  gap: 10px
+  justify-content: flex-end;
+  gap: 12px
 }
 
 .fl2-icon-pill {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 48px;
-  height: 46px;
-  border-radius: 14px;
-  border: 1.5px solid var(--fl-box-outline);
+  width: 56px;
+  height: 54px;
+  border-radius: 16px;
+  border: 0;
   background: var(--fl-card);
   color: var(--text);
   cursor: pointer;
-  transition: transform .15s ease, border-color .15s ease, background .15s ease
+  transition: transform .15s ease, background .15s ease
 }
 
 .fl2-icon-pill svg {
-  width: 21px;
-  height: 21px;
+  width: 24px;
+  height: 24px;
   color: var(--accent-2)
 }
 
@@ -6376,20 +6473,21 @@ body {
   position: absolute;
   top: -6px;
   right: -6px;
-  min-width: 20px;
-  height: 20px;
+  min-width: 22px;
+  height: 22px;
   padding: 0 5px;
   border-radius: 999px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   display: grid;
-  place-items: center
+  place-items: center;
+  z-index: 3
 }
 
 .fl2-icon-pill.offline {
-  border-color: #f59e0b
+  box-shadow: 0 0 0 2px #f59e0b
 }
 
 .fl2-icon-pill:hover {
@@ -6397,22 +6495,26 @@ body {
   background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
 }
 
-/* Center Large Rounded Split-Pane Workspace (Light Theme Matching Orb + Orb Outline) */
+/* Center Large Rounded Split-Pane Workspace (Translucent Light Orb Theme + Moving Gradient Outline) */
 .fl2-split-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.5px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 3px minmax(0, 1fr);
   flex: 1;
-  min-height: 440px;
+  min-height: 470px;
   border-radius: 30px;
-  border: 2.5px solid var(--fl-box-outline);
+  border: 0;
   background: var(--fl-box-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--fl-box-text);
-  box-shadow: 0 24px 60px -24px color-mix(in srgb, #da48ad 38%, rgba(0, 0, 0, .55));
+  box-shadow: 0 24px 60px -24px color-mix(in srgb, #da48ad 42%, rgba(0, 0, 0, .55));
   position: relative
 }
 
 .fl2-split-divider {
-  background: linear-gradient(180deg, var(--accent), var(--accent-2))
+  background: linear-gradient(180deg, #ff4d6d, #da48ad, #8b5cf6, #ff4d6d);
+  background-size: 100% 240%;
+  animation: fl2OrbFlowVertical 4.2s ease infinite
 }
 
 .fl2-pane {
@@ -6456,7 +6558,7 @@ body {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 750;
-  background: #ffffff;
+  background: var(--fl-box-surface);
   border: 1px solid var(--fl-box-outline);
   color: var(--accent)
 }
@@ -6475,7 +6577,7 @@ body {
   font-size: 11px;
   font-weight: 700;
   border: 1px solid var(--fl-box-border);
-  background: #ffffff;
+  background: var(--fl-box-surface);
   color: var(--fl-box-muted)
 }
 
@@ -6493,11 +6595,11 @@ body {
 .fl2-pane-mini-actions button {
   border: 1px solid var(--fl-box-border);
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--fl-box-surface);
   color: var(--fl-box-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
-  padding: 5px 11px;
+  padding: 5px 12px;
   cursor: pointer
 }
 
@@ -6556,13 +6658,13 @@ body {
 }
 
 .fl2-circle-ring {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   display: grid;
   place-items: center;
   border: 2.2px solid var(--fl-box-outline);
-  background: #ffffff;
+  background: var(--fl-box-surface);
   color: var(--accent);
   transition: transform .14s ease, background .14s ease
 }
@@ -6724,7 +6826,7 @@ body {
   z-index: 30;
   border-radius: 20px;
   border: 2px solid var(--fl-box-outline);
-  background: #ffffff;
+  background: var(--fl-box-surface);
   color: var(--fl-box-text);
   padding: 12px 14px;
   box-shadow: 0 20px 44px rgba(139, 92, 246, .22);
@@ -7027,10 +7129,10 @@ body {
 
 .fl2-bottom-selects {
   display: grid;
-  grid-template-columns: minmax(190px, 260px) auto minmax(190px, 260px);
+  grid-template-columns: minmax(210px, 295px) auto minmax(210px, 295px);
   justify-content: center;
   align-items: center;
-  gap: 16px
+  gap: 18px
 }
 
 .fl2-lang-picker {
@@ -7038,18 +7140,19 @@ body {
 }
 
 .fl2-lang-btn {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  border: 1.5px solid var(--fl-border);
+  padding: 13px 18px;
+  border-radius: 16px;
+  border: 0;
   background: var(--fl-card);
   color: var(--text);
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 14.5px;
+  font-weight: 700;
   cursor: pointer
 }
 
@@ -7272,20 +7375,21 @@ body {
 
 /* Rightmost Symbol-Only Integrate with Apps button */
 .fl2-integrate-btn {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 50px;
-  height: 46px;
-  border-radius: 14px;
-  border: 1.5px solid var(--fl-box-outline);
+  width: 56px;
+  height: 52px;
+  border-radius: 16px;
+  border: 0;
   background: var(--fl-card);
   color: var(--text);
   cursor: pointer
 }
 
 .fl2-integrate-btn svg {
-  width: 21px;
-  height: 21px;
+  width: 24px;
+  height: 24px;
   color: var(--accent-2)
 }
 
@@ -7294,7 +7398,6 @@ body {
 }
 
 .fl2-integrate-btn:hover {
-  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
 }
 

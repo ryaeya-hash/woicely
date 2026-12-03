@@ -185,6 +185,7 @@ export function FluenciaWorkspace({
   const [expertEditorActive, setExpertEditorActive] = useState(false);
   const [expertSegments, setExpertSegments] = useState<ExpertSegment[]>([]);
   const [copiedResult, setCopiedResult] = useState(false);
+  const [muteToast, setMuteToast] = useState<{ id: number; title: string; detail: string } | null>(null);
 
   const service = useMemo(() => getVoiceServiceForAgent("translator"), []);
 
@@ -192,6 +193,9 @@ export function FluenciaWorkspace({
   const activeListeningRef = useRef(false);
   const isSpeakingRef = useRef(false);
   const mutedRef = useRef(false);
+  const shownOutputMuteNoticeRef = useRef(false);
+  const shownMicMuteNoticeRef = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
   const sourceCodeRef = useRef(sourceCode);
   const targetCodeRef = useRef(targetCode);
   const detectedCodeRef = useRef(detectedSourceCode);
@@ -251,6 +255,38 @@ export function FluenciaWorkspace({
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
+  }, []);
+
+  const triggerFirstTimeMuteToast = useCallback((kind: "output" | "mic") => {
+    if (kind === "output") {
+      if (shownOutputMuteNoticeRef.current) return;
+      shownOutputMuteNoticeRef.current = true;
+    } else {
+      if (shownMicMuteNoticeRef.current) return;
+      shownMicMuteNoticeRef.current = true;
+    }
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const payload =
+      kind === "output"
+        ? {
+            id: Date.now(),
+            title: "Voice is on mute",
+            detail: "Tap Unmute to hear translated phrases spoken aloud.",
+          }
+        : {
+            id: Date.now(),
+            title: "Are you saying something? Your mic is on mute",
+            detail: "Tap Start live voice or Unmute to speak with Fluencia.",
+          };
+    setMuteToast(payload);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      if (mountedRef.current) {
+        setMuteToast((prev) => (prev?.id === payload.id ? null : prev));
+      }
+    }, 5000);
   }, []);
 
   const stopMeter = useCallback(() => {
@@ -550,7 +586,11 @@ export function FluenciaWorkspace({
         }
 
         if (options?.speakResult) {
-          speakPhrase(finalTranslation, tgt, true);
+          if (mutedRef.current) {
+            triggerFirstTimeMuteToast("output");
+          } else {
+            speakPhrase(finalTranslation, tgt, activeListeningRef.current);
+          }
         }
       } catch (err) {
         if (!mountedRef.current) return;
@@ -596,15 +636,20 @@ export function FluenciaWorkspace({
       }
 
       if (immediate) {
-        void runTranslation(nextText, { speakResult: false, saveToHistory: true });
+        markUserTapped();
+        if (!activeListeningRef.current) {
+          triggerFirstTimeMuteToast("mic");
+        }
+        void runTranslation(nextText, { speakResult: true, saveToHistory: true });
       } else {
         translateDebounceRef.current = window.setTimeout(() => {
           translateDebounceRef.current = null;
-          void runTranslation(nextText, { speakResult: false, saveToHistory: false });
-        }, 480);
+          markUserTapped();
+          void runTranslation(nextText, { speakResult: true, saveToHistory: false });
+        }, 680);
       }
     },
-    [runTranslation],
+    [runTranslation, triggerFirstTimeMuteToast],
   );
 
   const handleSwapLanguages = useCallback(() => {
@@ -809,6 +854,9 @@ export function FluenciaWorkspace({
         consecutiveVoiceErrorRef.current = 0;
         setLiveTranscript(text);
         if (text.trim()) {
+          if (mutedRef.current) {
+            triggerFirstTimeMuteToast("mic");
+          }
           handleSourceTextChange(text, false);
         }
         setVoiceLevel((prev) => Math.max(prev, 0.45));
@@ -908,6 +956,7 @@ export function FluenciaWorkspace({
       isSpeakingRef.current = false;
       clearRestartTimer();
       if (translateDebounceRef.current !== null) window.clearTimeout(translateDebounceRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       stopMeter();
       service.stopListening();
       service.stopSpeaking();
@@ -1087,11 +1136,27 @@ export function FluenciaWorkspace({
 
   return (
     <div className="fl2-shell" data-kit="fluencia-workspace">
+      {muteToast && (
+        <div className="fl2-toast" role="status" aria-live="polite">
+          <div>
+            <strong>{muteToast.title}</strong>
+            <span>{muteToast.detail}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setMuteToast(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* TOP WIREFRAME ROW: Left compact Voice Card | Center 4 Capture Tiles | Right History + Download Packages */}
       <header className="fl2-top-row">
         <aside className="fl2-voice-card" aria-label="Fluencia voice control">
           <div className="fl2-voice-top">
-            <Orb size="sm" state={orbState} intensity={orbIntensity} />
+            <Orb size="md" state={orbState} intensity={orbIntensity} />
             <div className="fl2-voice-meta">
               <span className={`fl2-listen-pill ${isListening || isSpeaking ? "active" : ""}`}>
                 <span className="fl2-dot" aria-hidden="true" />
@@ -1284,7 +1349,11 @@ export function FluenciaWorkspace({
                     type="button"
                     onClick={() => {
                       markUserTapped();
-                      speakPhrase(sourceText, detectedSourceCode ?? sourceCode, true);
+                      if (mutedRef.current) {
+                        triggerFirstTimeMuteToast("output");
+                      } else {
+                        speakPhrase(sourceText, detectedSourceCode ?? sourceCode, activeListeningRef.current);
+                      }
                     }}
                   >
                     Speak
@@ -1418,7 +1487,11 @@ export function FluenciaWorkspace({
                     type="button"
                     onClick={() => {
                       markUserTapped();
-                      speakPhrase(translatedText, targetCode, true);
+                      if (mutedRef.current) {
+                        triggerFirstTimeMuteToast("output");
+                      } else {
+                        speakPhrase(translatedText, targetCode, activeListeningRef.current);
+                      }
                     }}
                   >
                     Speak
