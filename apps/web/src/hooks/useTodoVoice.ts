@@ -71,6 +71,7 @@ export function useTodoVoice({
   const stopMeterRef = useRef<(() => void) | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
   const restartTimerRef = useRef<number | null>(null);
+  const consecutiveErrorsRef = useRef(0);
   const callbacksRef = useRef({
     onQuickAddTasks,
     onEditTask,
@@ -233,6 +234,7 @@ export function useTodoVoice({
 
     const started = service.startListening("en", {
       onAudioReady: () => {
+        consecutiveErrorsRef.current = 0;
         if (!stopMeterRef.current && activeRef.current && mountedRef.current) {
           stopMeterRef.current = startMicIntensityMeter((lvl) => {
             if (mountedRef.current) {
@@ -242,6 +244,7 @@ export function useTodoVoice({
         }
       },
       onInterim: (text) => {
+        consecutiveErrorsRef.current = 0;
         setTranscript(text);
         if (!mutedRef.current && text.trim().length > 0) {
           playWritingScratchSound();
@@ -257,6 +260,7 @@ export function useTodoVoice({
         }, 380);
       },
       onFinal: (text) => {
+        consecutiveErrorsRef.current = 0;
         const spokenText = text.trim();
         setTranscript(spokenText);
 
@@ -420,8 +424,11 @@ export function useTodoVoice({
         });
       },
       onError: (voiceError) => {
+        const isTransient = voiceError.code === "no-speech" || voiceError.code === "aborted";
+        consecutiveErrorsRef.current += 1;
         if (
-          (voiceError.code === "no-speech" || voiceError.code === "aborted") &&
+          isTransient &&
+          consecutiveErrorsRef.current < 3 &&
           activeRef.current &&
           mountedRef.current
         ) {
@@ -431,6 +438,7 @@ export function useTodoVoice({
         stopMeter();
         setError(getVoiceErrorMessage(voiceError));
         activeRef.current = false;
+        clearRestartTimer();
         updatePhase("idle");
       },
       onEnd: () => {
@@ -461,6 +469,7 @@ export function useTodoVoice({
 
   const startVoice = useCallback(() => {
     markUserTapped();
+    consecutiveErrorsRef.current = 0;
     setError("");
     activeRef.current = true;
     isSpeakingRef.current = false;

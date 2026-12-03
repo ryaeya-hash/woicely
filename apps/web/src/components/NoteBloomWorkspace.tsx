@@ -680,6 +680,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
   const speakingRef = useRef(false);
   const mutedRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
+  const consecutiveVoiceErrorsRef = useRef(0);
   const stopMeterRef = useRef<(() => void) | null>(null);
   const startListeningRef = useRef<() => void>(() => { });
   const handleSpokenInputRef = useRef<(text: string) => void>(() => { });
@@ -1638,7 +1639,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       if (alwaysOnRef.current && activeMicRef.current && !speakingRef.current && mountedRef.current) {
         startListeningRef.current();
       }
-    }, 55);
+    }, 180);
   }, []);
 
   const speakFeedback = useCallback(
@@ -1734,6 +1735,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
     const started = service.startListening(resolveVoiceLocale("en"), {
       onAudioReady: () => {
+        consecutiveVoiceErrorsRef.current = 0;
         if (!stopMeterRef.current && activeMicRef.current && mountedRef.current) {
           stopMeterRef.current = startMicIntensityMeter(
             (level) => {
@@ -1747,6 +1749,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       },
       onInterim: (interim) => {
         if (!mountedRef.current) return;
+        consecutiveVoiceErrorsRef.current = 0;
         setInterimVoice(interim);
         if (!mutedRef.current && interim.trim().length > 0) {
           playWritingScratchSound();
@@ -1755,14 +1758,16 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       },
       onFinal: (finalText) => {
         if (!mountedRef.current) return;
+        consecutiveVoiceErrorsRef.current = 0;
         setInterimVoice("");
         handleSpokenInputRef.current(finalText);
       },
       onError: (voiceErr) => {
         if (!mountedRef.current) return;
         setInterimVoice("");
-        // Keep always-on voice running smoothly through idle pauses or transient restarts (Ticksy behavior)
-        if (voiceErr.code === "no-speech" || voiceErr.code === "aborted") {
+        const isTransient = voiceErr.code === "no-speech" || voiceErr.code === "aborted";
+        consecutiveVoiceErrorsRef.current += 1;
+        if (isTransient && consecutiveVoiceErrorsRef.current < 3) {
           if (alwaysOnRef.current && activeMicRef.current && !speakingRef.current) {
             scheduleContinuousRestart();
           }
@@ -1770,14 +1775,14 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
         }
         stopMeter();
         setListening(false);
-        if (voiceErr.code === "not-allowed" || voiceErr.code === "unsupported") {
-          alwaysOnRef.current = false;
-          activeMicRef.current = false;
-          setVoiceActive(false);
-          setError(voiceErr.fix ? `${voiceErr.message} ${voiceErr.fix}` : voiceErr.message);
-        } else if (alwaysOnRef.current && activeMicRef.current) {
-          scheduleContinuousRestart();
+        alwaysOnRef.current = false;
+        activeMicRef.current = false;
+        setVoiceActive(false);
+        if (restartTimerRef.current !== null) {
+          window.clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = null;
         }
+        setError(voiceErr.fix ? `${voiceErr.message} ${voiceErr.fix}` : voiceErr.message);
       },
       onEnd: () => {
         if (!mountedRef.current) return;
