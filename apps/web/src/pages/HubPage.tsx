@@ -364,8 +364,12 @@ export function HubPage({ section = "hub" }: HubPageProps) {
             )}
 
             <div
-              className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-5 py-8 md:px-10 md:py-10 ${
-                sidebarHidden ? "max-w-[1440px]" : "max-w-6xl"
+              className={`relative z-10 mx-auto flex w-full flex-1 flex-col ${
+                selectedAgent?.id === "translator"
+                  ? "max-w-none px-4 py-4 md:px-7 md:py-5"
+                  : `px-5 py-8 md:px-10 md:py-10 ${
+                      sidebarHidden ? "max-w-[1440px]" : "max-w-6xl"
+                    }`
               }`}
             >
               <BackgroundActivityBanner

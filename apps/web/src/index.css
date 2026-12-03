@@ -6084,3 +6084,1522 @@ body {
     grid-template-columns: 1fr
   }
 }
+
+/* ==========================================================================
+   Fluencia Split-Pane Translator Studio (Matches Sketched Wireframe)
+   ========================================================================== */
+.fl2-shell {
+  --fl-border: color-mix(in srgb, #da48ad 44%, #8b5cf6);
+  --fl-card: var(--surface);
+  --fl-card-2: var(--surface-2);
+  --fl-purple: #8b5cf6;
+  --fl-pink: #be185d;
+  --fl-box-bg: linear-gradient(135deg, #fff5fa 0%, #f6efff 56%, #ffffff 100%);
+  --fl-box-surface: #ffffff;
+  --fl-box-soft: #f9effd;
+  --fl-box-text: #260c21;
+  --fl-box-muted: #6e4466;
+  --fl-box-border: #e5c6ea;
+  --fl-box-outline: color-mix(in srgb, #da48ad 58%, #8b5cf6);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: calc(100vh - 110px);
+  gap: 14px;
+  color: var(--text)
+}
+
+/* Top Bar: Left compact Voice Card | Center 4 Capture Tiles | Right History & Download Packages */
+.fl2-top-row {
+  display: grid;
+  grid-template-columns: minmax(250px, 285px) 1fr auto;
+  align-items: center;
+  gap: 16px
+}
+
+.fl2-voice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--fl-border);
+  background: var(--fl-card);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .22)
+}
+
+.fl2-voice-top {
+  display: flex;
+  align-items: center;
+  gap: 12px
+}
+
+.fl2-voice-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px
+}
+
+.fl2-listen-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2);
+  color: var(--text-muted)
+}
+
+.fl2-listen-pill.active {
+  color: #e9d5ff;
+  border-color: color-mix(in srgb, var(--accent-2) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--fl-card-2))
+}
+
+.light .fl2-listen-pill.active {
+  color: var(--accent)
+}
+
+.fl2-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor
+}
+
+.fl2-voice-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.fl2-voice-btns {
+  display: flex;
+  gap: 8px
+}
+
+.fl2-btn-primary {
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer
+}
+
+.fl2-btn-secondary {
+  border: 1px solid var(--fl-border);
+  border-radius: 10px;
+  padding: 6px 11px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer
+}
+
+.fl2-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
+.fl2-quick-bar input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--fl-border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  font-size: 12px;
+  outline: 0
+}
+
+.fl2-quick-bar input:focus {
+  border-color: var(--accent-2)
+}
+
+.fl2-send-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid var(--fl-border);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0
+}
+
+.fl2-send-circle:disabled {
+  opacity: .42;
+  cursor: default
+}
+
+.fl2-send-circle svg {
+  width: 14px;
+  height: 14px
+}
+
+/* Hover Name Popups for Symbol-Only Buttons */
+.fl2-tip-btn {
+  position: relative
+}
+
+.fl2-tip-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translate(-50%, -4px);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #1a1026;
+  border: 1px solid var(--fl-box-outline);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 60;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  transition: opacity .14s ease, transform .14s ease
+}
+
+.fl2-tip-btn:hover::after,
+.fl2-tip-btn:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0)
+}
+
+.fl2-tip-top-left::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px)
+}
+
+.fl2-tip-top-left:hover::after,
+.fl2-tip-top-left:focus-visible::after {
+  transform: translate(0, 0)
+}
+
+/* Center 4 Symbol-Only Capture Tiles */
+.fl2-capture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px
+}
+
+.fl2-capture-tile {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 56px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1.5px solid var(--fl-box-outline);
+  background: var(--fl-card);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease
+}
+
+.fl2-capture-tile svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent-2)
+}
+
+.light .fl2-capture-tile svg {
+  color: var(--accent)
+}
+
+.fl2-capture-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
+}
+
+/* Top-Right Symbol-Only History & Download Packages */
+.fl2-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px
+}
+
+.fl2-icon-pill {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 46px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fl-box-outline);
+  background: var(--fl-card);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease
+}
+
+.fl2-icon-pill svg {
+  width: 21px;
+  height: 21px;
+  color: var(--accent-2)
+}
+
+.light .fl2-icon-pill svg {
+  color: var(--accent)
+}
+
+.fl2-badge-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center
+}
+
+.fl2-icon-pill.offline {
+  border-color: #f59e0b
+}
+
+.fl2-icon-pill:hover {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
+}
+
+/* Center Large Rounded Split-Pane Workspace (Light Theme Matching Orb + Orb Outline) */
+.fl2-split-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.5px minmax(0, 1fr);
+  flex: 1;
+  min-height: 440px;
+  border-radius: 30px;
+  border: 2.5px solid var(--fl-box-outline);
+  background: var(--fl-box-bg);
+  color: var(--fl-box-text);
+  box-shadow: 0 24px 60px -24px color-mix(in srgb, #da48ad 38%, rgba(0, 0, 0, .55));
+  position: relative
+}
+
+.fl2-split-divider {
+  background: linear-gradient(180deg, var(--accent), var(--accent-2))
+}
+
+.fl2-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 18px;
+  min-width: 0;
+  color: var(--fl-box-text)
+}
+
+.fl2-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px
+}
+
+.fl2-pane-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px
+}
+
+.fl2-pane-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--fl-box-muted)
+}
+
+.fl2-detected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  background: #ffffff;
+  border: 1px solid var(--fl-box-outline);
+  color: var(--accent)
+}
+
+.fl2-detected-pill svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent-2)
+}
+
+.fl2-engine-pill,
+.fl2-tm-pill,
+.fl2-custom-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--fl-box-border);
+  background: #ffffff;
+  color: var(--fl-box-muted)
+}
+
+.fl2-tm-pill {
+  border-color: #10b981;
+  color: #047857
+}
+
+.fl2-pane-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px
+}
+
+.fl2-pane-mini-actions button {
+  border: 1px solid var(--fl-box-border);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--fl-box-text);
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 5px 11px;
+  cursor: pointer
+}
+
+.fl2-pane-mini-actions button:hover {
+  border-color: var(--fl-box-outline);
+  color: var(--accent)
+}
+
+.fl2-editor-area {
+  flex: 1;
+  width: 100%;
+  min-height: 260px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--fl-box-text);
+  font-size: 20px;
+  line-height: 1.6
+}
+
+.fl2-editor-area::placeholder {
+  color: var(--fl-box-muted);
+  opacity: .68
+}
+
+.fl2-pane-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fl-box-border)
+}
+
+/* Stacked Bottom-Left Circular Triggers (Matches Sketch) */
+.fl2-tools-triggers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px
+}
+
+.fl2-tool-circle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fl-box-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 2px 4px;
+  cursor: pointer
+}
+
+.fl2-circle-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 2.2px solid var(--fl-box-outline);
+  background: #ffffff;
+  color: var(--accent);
+  transition: transform .14s ease, background .14s ease
+}
+
+.fl2-circle-ring.custom {
+  border-color: var(--fl-box-text);
+  color: var(--fl-box-text)
+}
+
+.fl2-circle-ring svg {
+  width: 16px;
+  height: 16px
+}
+
+.fl2-tool-circle-btn:hover .fl2-circle-ring,
+.fl2-tool-circle-btn.active .fl2-circle-ring {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+  transform: scale(1.07)
+}
+
+.fl2-char-count {
+  font-size: 11.5px;
+  color: var(--fl-box-muted)
+}
+
+/* Right Pane Output */
+.fl2-output-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto
+}
+
+.fl2-translated-output {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.55;
+  color: var(--fl-box-text);
+  white-space: pre-wrap
+}
+
+.fl2-pronunciation {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--accent)
+}
+
+.fl2-placeholder-output {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--fl-box-muted);
+  opacity: .78
+}
+
+.fl2-diff-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--fl-box-text);
+  white-space: pre-wrap
+}
+
+.fl2-diff-text ins {
+  background: rgba(16, 185, 129, .24);
+  color: var(--fl-box-text);
+  text-decoration: none;
+  padding: 1px 4px;
+  border-radius: 4px
+}
+
+.fl2-diff-text del {
+  background: rgba(244, 63, 94, .22);
+  color: var(--fl-box-muted);
+  padding: 1px 4px;
+  border-radius: 4px
+}
+
+.fl2-expert-editor,
+.fl2-track-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px
+}
+
+.fl2-expert-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px
+}
+
+.fl2-expert-head strong {
+  font-size: 13px;
+  color: var(--fl-box-text)
+}
+
+.fl2-expert-head>button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 13px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer
+}
+
+.fl2-expert-seg {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--fl-box-border);
+  background: #ffffff
+}
+
+.fl2-expert-seg.approved {
+  border-color: #10b981
+}
+
+.fl2-expert-seg small {
+  font-size: 11.5px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-expert-seg input {
+  border: 1px solid var(--fl-box-border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  font-size: 14.5px
+}
+
+.fl2-expert-seg button {
+  justify-self: end;
+  border: 1px solid var(--fl-box-border);
+  border-radius: 999px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  padding: 4px 11px;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer
+}
+
+/* Vertical Rounded Menu Card Positioned Beside Stacked Triggers (Matches Sketch) */
+.fl2-tools-popover {
+  position: absolute;
+  left: 200px;
+  bottom: 16px;
+  width: min(300px, calc(100% - 216px));
+  z-index: 30;
+  border-radius: 20px;
+  border: 2px solid var(--fl-box-outline);
+  background: #ffffff;
+  color: var(--fl-box-text);
+  padding: 12px 14px;
+  box-shadow: 0 20px 44px rgba(139, 92, 246, .22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto
+}
+
+.fl2-tools-popover.fl2-custom-popover {
+  width: min(560px, calc(100% - 216px))
+}
+
+.fl2-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px
+}
+
+.fl2-popover-head h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--fl-box-text)
+}
+
+.fl2-popover-head p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-close-x {
+  border: 1px solid var(--fl-box-border);
+  border-radius: 8px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  cursor: pointer
+}
+
+.fl2-vertical-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+
+.fl2-vertical-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fl-box-text);
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease
+}
+
+.fl2-menu-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid var(--fl-box-outline);
+  flex-shrink: 0
+}
+
+.fl2-vertical-menu-list button:hover:not(:disabled),
+.fl2-vertical-menu-list button.active {
+  background: var(--fl-box-soft);
+  border-color: var(--fl-box-border)
+}
+
+.fl2-vertical-menu-list button.active .fl2-menu-dot {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent
+}
+
+.fl2-vertical-menu-list button:disabled {
+  opacity: .42;
+  cursor: default
+}
+
+.fl2-custom-split {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start
+}
+
+.fl2-custom-detail-col {
+  border-left: 1px solid var(--fl-box-border);
+  padding-left: 12px;
+  min-width: 0
+}
+
+.fl2-suggestions-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fl-box-border)
+}
+
+.fl2-suggestions-box span {
+  font-size: 11.5px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-suggestion-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+
+.fl2-suggestion-chips button {
+  text-align: left;
+  border: 1px solid var(--fl-box-outline);
+  border-radius: 10px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer
+}
+
+.fl2-custom-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px
+}
+
+.fl2-custom-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.fl2-inline-form input {
+  flex: 1 1 110px;
+  min-width: 0;
+  border: 1px solid var(--fl-box-border);
+  border-radius: 10px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  padding: 7px 10px;
+  font-size: 12.5px
+}
+
+.fl2-inline-form button {
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer
+}
+
+.fl2-option-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px
+}
+
+.fl2-option-pills button {
+  border: 1px solid var(--fl-box-border);
+  border-radius: 999px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer
+}
+
+.fl2-option-pills button.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff
+}
+
+.fl2-mini-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+
+.fl2-mini-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  font-size: 12px
+}
+
+.fl2-mini-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer
+}
+
+.fl2-mini-list li>button {
+  border: 1px solid var(--fl-box-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--fl-box-muted);
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer
+}
+
+.fl2-tm-pick {
+  flex: 1;
+  text-align: left;
+  border: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: transparent !important;
+  color: var(--fl-box-text) !important
+}
+
+.fl2-tm-pick span {
+  font-size: 11px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px
+}
+
+.fl2-profile-card {
+  text-align: left;
+  border: 1px solid var(--fl-box-border);
+  border-radius: 12px;
+  background: var(--fl-box-soft);
+  color: var(--fl-box-text);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer
+}
+
+.fl2-profile-card strong {
+  font-size: 12px
+}
+
+.fl2-profile-card span {
+  font-size: 11px;
+  color: var(--fl-box-muted)
+}
+
+.fl2-profile-card.active {
+  border-color: var(--fl-box-outline);
+  background: #ffffff
+}
+
+.fl2-empty-mini {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fl-box-muted)
+}
+
+/* Bottom Wireframe Bar: Select language | Waveform/Swap | English | Integrate with apps */
+.fl2-bottom-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 14px
+}
+
+.fl2-bottom-selects {
+  display: grid;
+  grid-template-columns: minmax(190px, 260px) auto minmax(190px, 260px);
+  justify-content: center;
+  align-items: center;
+  gap: 16px
+}
+
+.fl2-lang-picker {
+  position: relative
+}
+
+.fl2-lang-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fl-border);
+  background: var(--fl-card);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer
+}
+
+.fl2-lang-btn:hover,
+.fl2-lang-btn.open {
+  border-color: var(--accent-2)
+}
+
+.fl2-lang-btn-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+.fl2-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0
+}
+
+.fl2-lang-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: min(520px, 86vw);
+  max-height: 410px;
+  z-index: 45;
+  border-radius: 18px;
+  border: 1.5px solid var(--fl-border);
+  background: var(--fl-card);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .58);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px
+}
+
+.fl2-lang-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2)
+}
+
+.fl2-search-ico,
+.fl2-history-ico,
+.fl2-check-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0
+}
+
+.fl2-lang-search {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px
+}
+
+.fl2-detect-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer
+}
+
+.fl2-detect-row.active {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--fl-card-2))
+}
+
+.fl2-detect-row small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--accent-2)
+}
+
+.fl2-sparkle-ico {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-2)
+}
+
+.fl2-recent-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+
+.fl2-recent-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted)
+}
+
+.fl2-recent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px
+}
+
+.fl2-recent-chip {
+  border: 1px solid var(--fl-border);
+  border-radius: 999px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  padding: 3px 10px;
+  font-size: 11.5px;
+  cursor: pointer
+}
+
+.fl2-recent-chip.active {
+  border-color: var(--accent-2);
+  color: var(--accent-2)
+}
+
+.fl2-lang-grid {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding-right: 4px
+}
+
+.fl2-lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer
+}
+
+.fl2-lang-item:hover {
+  background: var(--fl-card-2)
+}
+
+.fl2-lang-item.active {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card-2));
+  font-weight: 700
+}
+
+.fl2-lang-empty {
+  grid-column: 1 / -1;
+  margin: 10px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted)
+}
+
+/* Center Waveform + Swap */
+.fl2-wave-swap {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  cursor: pointer;
+  display: grid;
+  place-items: center
+}
+
+.fl2-wave-bars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px
+}
+
+.fl2-wave-bars span {
+  display: block;
+  width: 4px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  opacity: .68
+}
+
+.fl2-wave-bars span:nth-child(odd) {
+  height: 16px
+}
+
+.fl2-wave-bars span:nth-child(5) {
+  height: 22px
+}
+
+.fl2-wave-bars.active span {
+  opacity: 1;
+  animation: flWaveBounce .85s ease-in-out infinite
+}
+
+.fl2-wave-bars.active span:nth-child(2) { animation-delay: .08s }
+.fl2-wave-bars.active span:nth-child(3) { animation-delay: .16s }
+.fl2-wave-bars.active span:nth-child(4) { animation-delay: .24s }
+.fl2-wave-bars.active span:nth-child(5) { animation-delay: .32s }
+.fl2-wave-bars.active span:nth-child(6) { animation-delay: .40s }
+.fl2-wave-bars.active span:nth-child(7) { animation-delay: .48s }
+.fl2-wave-bars.active span:nth-child(8) { animation-delay: .56s }
+.fl2-wave-bars.active span:nth-child(9) { animation-delay: .64s }
+
+/* Rightmost Symbol-Only Integrate with Apps button */
+.fl2-integrate-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 50px;
+  height: 46px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fl-box-outline);
+  background: var(--fl-card);
+  color: var(--text);
+  cursor: pointer
+}
+
+.fl2-integrate-btn svg {
+  width: 21px;
+  height: 21px;
+  color: var(--accent-2)
+}
+
+.light .fl2-integrate-btn svg {
+  color: var(--accent)
+}
+
+.fl2-integrate-btn:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--fl-card))
+}
+
+/* Modals (Packages, History, Capture, Integrate) */
+.fl2-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: rgba(5, 5, 10, .68);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px
+}
+
+.fl2-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  border: 1.5px solid var(--fl-border);
+  background: var(--fl-card);
+  color: var(--text);
+  padding: 20px 22px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px
+}
+
+.fl2-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px
+}
+
+.fl2-modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800
+}
+
+.fl2-modal-head p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted)
+}
+
+.fl2-offline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2);
+  font-size: 12.5px
+}
+
+.fl2-offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.fl2-pill-action {
+  border: 1px solid var(--fl-border);
+  border-radius: 999px;
+  background: var(--fl-card);
+  color: var(--text);
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer
+}
+
+.fl2-pill-action.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff
+}
+
+.fl2-file-label {
+  display: inline-flex;
+  align-items: center
+}
+
+.fl2-modal-search {
+  border: 1px solid var(--fl-border);
+  border-radius: 12px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  padding: 9px 13px;
+  font-size: 13px;
+  outline: 0
+}
+
+.fl2-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto
+}
+
+.fl2-pack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2)
+}
+
+.fl2-pack-row strong {
+  display: block;
+  font-size: 13.5px
+}
+
+.fl2-pack-row small {
+  font-size: 11.5px;
+  color: var(--text-muted)
+}
+
+.fl2-pack-btn {
+  border: 1px solid var(--accent-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer
+}
+
+.fl2-pack-btn.installed {
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--fl-card));
+  border-color: var(--fl-border)
+}
+
+.fl2-history-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--fl-border);
+  background: var(--fl-card-2);
+  display: grid;
+  gap: 5px
+}
+
+.fl2-history-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-2)
+}
+
+.fl2-history-src {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted)
+}
+
+.fl2-history-tgt {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700
+}
+
+.fl2-history-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px
+}
+
+.fl2-history-btns button {
+  border: 1px solid var(--fl-border);
+  border-radius: 999px;
+  background: var(--fl-card);
+  color: var(--text);
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer
+}
+
+.fl2-integrate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px
+}
+
+.fl2-integrate-tile {
+  text-align: left;
+  border: 1px solid var(--fl-border);
+  border-radius: 14px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer
+}
+
+.fl2-integrate-tile strong {
+  font-size: 13.5px
+}
+
+.fl2-integrate-tile span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4
+}
+
+.fl2-integrate-tile:hover:not(:disabled) {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 14%, var(--fl-card-2))
+}
+
+.fl2-integrate-tile:disabled {
+  opacity: .45;
+  cursor: default
+}
+
+.fl2-capture-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px
+}
+
+.fl2-media-preview {
+  max-height: 220px;
+  border-radius: 12px;
+  border: 1px solid var(--fl-border);
+  object-fit: contain;
+  background: #000
+}
+
+.fl2-media-preview.hidden {
+  display: none
+}
+
+.fl2-capture-textarea {
+  width: 100%;
+  border: 1px solid var(--fl-border);
+  border-radius: 12px;
+  background: var(--fl-card-2);
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  resize: vertical
+}
+
+@media(max-width:1024px) {
+  .fl2-top-row {
+    grid-template-columns: 1fr
+  }
+
+  .fl2-top-actions {
+    justify-content: flex-end
+  }
+
+  .fl2-split-shell {
+    grid-template-columns: 1fr
+  }
+
+  .fl2-split-divider {
+    height: 2px
+  }
+
+  .fl2-bottom-bar {
+    grid-template-columns: 1fr
+  }
+
+  .fl2-bottom-selects {
+    grid-template-columns: 1fr
+  }
+
+  .fl2-custom-split,
+  .fl2-profile-grid,
+  .fl2-integrate-grid,
+  .fl2-lang-grid {
+    grid-template-columns: 1fr
+  }
+
+  .fl2-custom-detail-col {
+    border-left: 0;
+    border-top: 1px solid var(--fl-box-border);
+    padding-left: 0;
+    padding-top: 10px
+  }
+
+  .fl2-tools-popover,
+  .fl2-tools-popover.fl2-custom-popover {
+    left: 16px;
+    right: 16px;
+    bottom: 108px;
+    width: auto
+  }
+}

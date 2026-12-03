@@ -471,9 +471,20 @@ export class BrowserVoiceService implements VoiceService {
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logEvent("start:exception", msg);
+      const errName = err instanceof Error ? err.name : "";
+      this.logEvent("start:exception", `${errName ? `${errName}: ` : ""}${msg}`);
       this.cleanupRecognition();
-      callbacks.onError(mapRecognitionError("aborted"));
+      const lower = `${errName} ${msg}`.toLowerCase();
+      const mappedCode = lower.includes("notallowed") || lower.includes("permission")
+        ? "not-allowed"
+        : lower.includes("service")
+          ? "service-not-allowed"
+          : lower.includes("security")
+            ? "service-not-allowed"
+            : lower.includes("audio")
+              ? "audio-capture"
+              : "aborted";
+      callbacks.onError(mapRecognitionError(mappedCode));
       callbacks.onEnd();
       return false;
     }
