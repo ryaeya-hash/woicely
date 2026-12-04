@@ -1160,12 +1160,40 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
   const generateDiagramForTopic = useCallback(
     async (topic: string) => {
-      const cleanTopic = topic.trim() || noteRef.current?.title || "Main ideas";
+      const pageContext = [
+        noteRef.current?.title || "",
+        noteRef.current?.content || "",
+        noteRef.current?.transcript || "",
+        transcriptRef.current || "",
+      ].filter(Boolean).join("\n");
+      const usePageKeywords = /^(?:(?:the\s+)?(?:key\s+)?(?:ideas|points|topics|keywords?)\s+(?:in|from|of)\s+(?:(?:my|the)\s+)?(?:notes?|page)|(?:(?:whatever|all|main|key)\s+)?(?:keywords?|topics?|key\s+ideas?)\s+(?:are\s+there|(?:in|from|on)\s+(?:(?:my|the)\s+)?(?:notes?|page))|(?:my|the)\s+notes?|this\s+page|that|this|it)$/i.test(topic.trim());
+      const cleanTopic = usePageKeywords
+        ? "key ideas in my notes"
+        : topic.trim() || noteRef.current?.title || "Main ideas";
       const lower = cleanTopic.toLowerCase();
 
       ensureActivePageLoaded();
       if (coverPhaseRef.current === "front" || coverPhaseRef.current === "back") {
         setCoverPhase("open");
+      }
+
+      if (usePageKeywords) {
+        const keywordConcepts = findConcepts(pageContext);
+        if (keywordConcepts.length) {
+          setNote((current) => {
+            if (!current) return current;
+            const existing = new Set(current.diagrams.map((diagram) => diagram.kind));
+            const additions = keywordConcepts
+              .filter((concept) => !existing.has(concept.id))
+              .map((concept) => ({ kind: concept.id, label: concept.label }));
+            return additions.length ? { ...current, diagrams: [...current.diagrams, ...additions] } : current;
+          });
+          setCustomDiagramTopic("");
+          setOpenMenu("none");
+          const labels = keywordConcepts.map((concept) => concept.label);
+          setStatusNote(`Added diagrams for the note keywords: ${labels.join(", ")}.`);
+          return labels.join(", ");
+        }
       }
 
       const preset = concepts.find(
@@ -1192,8 +1220,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       try {
         const contextText = [
           `Topic: ${cleanTopic}`,
-          noteRef.current?.content || "",
-          transcriptRef.current || "",
+          pageContext,
         ]
           .filter(Boolean)
           .join("\n");
@@ -1205,16 +1232,24 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
           }),
         });
         const generated: Diagram[] = Array.isArray(result.diagrams) ? result.diagrams : [];
-        const chosen =
-          generated.find((item) => item.label.toLowerCase().includes(lower)) ||
-          generated[0] ||
-          topicDiagram(cleanTopic, contextText, Array.isArray(result.key_points) ? result.key_points : []);
-        const labeledDiagram: Diagram = { ...chosen, label: chosen.label || cleanTopic };
-        setNote((current) => (current ? { ...current, diagrams: [...current.diagrams, labeledDiagram] } : current));
+        const matchingDiagram = generated.find((item) => item.label.toLowerCase().includes(lower)) || generated[0];
+        const chosen: Diagram[] = usePageKeywords ? generated : matchingDiagram ? [matchingDiagram] : [];
+        const diagramsToAdd = chosen.length
+          ? chosen
+          : [topicDiagram(cleanTopic, contextText, Array.isArray(result.key_points) ? result.key_points : [])];
+        setNote((current) => {
+          if (!current) return current;
+          const existing = new Set(current.diagrams.map((diagram) => diagram.kind || diagram.label));
+          const additions = diagramsToAdd
+            .map((diagram) => ({ ...diagram, label: diagram.label || cleanTopic }))
+            .filter((diagram) => !existing.has(diagram.kind || diagram.label));
+          return additions.length ? { ...current, diagrams: [...current.diagrams, ...additions] } : current;
+        });
         setCustomDiagramTopic("");
         setOpenMenu("none");
-        setStatusNote(`Generated diagram for "${cleanTopic}".`);
-        return cleanTopic;
+        const resultLabel = diagramsToAdd.map((diagram) => diagram.label).join(", ") || cleanTopic;
+        setStatusNote(usePageKeywords ? `Generated diagrams from the keywords in your notes: ${resultLabel}.` : `Generated diagram for "${cleanTopic}".`);
+        return resultLabel;
       } catch {
         const fallback = topicDiagram(
           cleanTopic,
@@ -3240,8 +3275,8 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
                   <h4>Style, AI &amp; Export</h4>
                   <ul>
                     <li><code>&quot;lavender theme&quot;</code> / <code>&quot;sage theme&quot;</code> / <code>&quot;floral theme&quot;</code></li>
-                    <li><code>&quot;switch pen to blue&quot;</code> / <code>&quot;use cursive handwriting&quot;</code></li>
-                    <li><code>&quot;add diagram for photosynthesis&quot;</code></li>
+                    <li><code>&quot;switch pen to blue&quot;</code> / <code>&quot;change the writing to rounded&quot;</code></li>
+                    <li><code>&quot;add diagram for photosynthesis&quot;</code> / <code>&quot;make diagrams from keywords in my notes&quot;</code></li>
                     <li><code>&quot;organise my notes&quot;</code> / <code>&quot;summarise notes&quot;</code></li>
                     <li><code>&quot;save note&quot;</code> / <code>&quot;download pdf&quot;</code> / <code>&quot;stop listening&quot;</code></li>
                   </ul>

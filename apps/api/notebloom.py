@@ -273,6 +273,8 @@ def interpret_voice(payload: VoiceInterpretInput, user_id: int = Depends(get_cur
         "Choose command only for a direct request to operate the app. Convert it to one short canonical English command understood by the existing voice controls. "
         "Supported commands: open/close the book; create, rename, or select a notebook; create or turn to a page; set a page theme "
         "(floral, hearts, lavender, sage, classic); change pen ink; change handwriting; add a diagram; organise, summarize, or extract key points; "
+        "For 'make a diagram from the keywords in my notes' requests, preserve that intent as 'add diagram from keywords in my notes'. "
+        "Treat direct requests like 'change the writing to cursive/clean/casual/rounded/script' as handwriting commands. "
         "save, send, copy, export, or delete a page; open Woicly, Ticksy, or Fluencia; add/manage a Ticksy task; or change a Ticksy notepad pattern. "
         "For a Ticksy-only pattern request made in NoteBloom, command should be 'open Ticksy and <the original pattern request>'. "
         "Never turn an idea about doing something later into a command. If it is unclear whether the user is dictating or commanding, choose note. "

@@ -290,13 +290,16 @@ export function parseNoteBloomVoiceCommand(
     if (/\bclassic\b/i.test(stripped)) return { type: "set_page_theme", theme: "classic" };
   }
 
-  // 9. Handwriting style
-  if (/\b(?:handwriting|font|writing\s+style|script)\b/i.test(stripped) || /^(?:use|switch\s+to|change\s+to)\s+(?:soft\s+)?(?:cursive|clean\s+notes|casual\s+notes|rounded|classic\s+script)$/i.test(stripped)) {
-    if (/\bcursive\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "cursive" };
-    if (/\bclean\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "clean" };
-    if (/\bcasual\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "casual" };
-    if (/\brounded\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "rounded" };
-    if (/\bscript\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "script" };
+  // 9. Change handwriting only for a direct style action, so ordinary notes
+  // that mention handwriting or scripts are still written as note content.
+  const handwritingAction = /^(?:change|switch|set|use|make)\b/i.test(stripped);
+  const handwritingTarget = /\b(?:handwriting|writing(?:\s+style)?|font|script)\b/i.test(stripped);
+  if (handwritingAction && handwritingTarget) {
+    if (/\b(?:cursive|joined\s+writing|flowing\s+script)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "cursive" };
+    if (/\b(?:clean|neat|print|printed|clear)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "clean" };
+    if (/\b(?:casual|relaxed|informal)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "casual" };
+    if (/\b(?:rounded|round)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "rounded" };
+    if (/\b(?:classic\s+script|elegant\s+script|script)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "script" };
   }
 
   // 9b. Pen ink colour
@@ -307,9 +310,24 @@ export function parseNoteBloomVoiceCommand(
     }
   }
 
-  // 10. Generate / add diagram by voice: "add diagram for water cycle", "generate a diagram of human heart"
+  // 10. Generate diagrams from a stated topic or the active page's keywords.
+  const pageDiagramMatch = stripped.match(
+    /^(?:add|generate|create|draw|make|build|insert|show)\s+(?:me\s+)?(?:(?:a|the)\s+)?(?:flow\s*chart|concept\s+map|diagram|visual)s?\s+(?:(?:from|using|based\s+on|with|for)\s+)?(?:(?:the\s+)?(?:keywords?|topics?|key\s+ideas?)\s+(?:in|from)\s+)?(?:whatever\s+(?:keywords?|topics?)\s+(?:are\s+there|appear)|(?:my\s+|the\s+)?(?:notes?|this\s+page|the\s+page|it|that|this))$/i,
+  );
+  if (pageDiagramMatch) return { type: "add_diagram", topic: "key ideas in my notes" };
+
+  // "diagram the water cycle" / "make a diagram about the heart"
+  const diagramVerbMatch = stripped.match(
+    /^(?:diagram|visuali[sz]e|map)\s+(.+)$/i,
+  );
+  if (diagramVerbMatch) {
+    const topic = diagramVerbMatch[1].replace(/[.!?]+$/, "").trim();
+    if (topic) return { type: "add_diagram", topic };
+  }
+
+  // "add diagram for water cycle", "generate a diagram of human heart"
   const diagramMatch = stripped.match(
-    /^(?:add|generate|create|draw|make|build|insert|show)\s+(?:me\s+)?(?:a\s+|an\s+|this\s+)?(?:flow\s*chart|concept\s+map|diagram|visual)(?:\s+(?:of|for|about|on|showing))?\s*(.*)$/i,
+    /^(?:add|generate|create|draw|make|build|insert|show)\s+(?:me\s+)?(?:a\s+|an\s+|this\s+)?(?:flow\s*chart|concept\s+map|diagram|visual)s?(?:\s+(?:of|for|about|on|showing))?\s*(.*)$/i,
   );
   if (diagramMatch) {
     const topic = diagramMatch[1]
