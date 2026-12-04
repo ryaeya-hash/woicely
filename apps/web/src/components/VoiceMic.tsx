@@ -49,7 +49,7 @@ export function VoiceMic({
         <>
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 rounded-full border-2 transition-all duration-75 motion-reduce:hidden ${
+            className={`pointer-events-none absolute inset-0 rounded-full border-2 transition-all duration-150 motion-reduce:hidden ${
               clampedLevel > 0.02 ? "" : "mic-pulse-ring"
             }`}
             style={{
@@ -65,7 +65,7 @@ export function VoiceMic({
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 rounded-full border transition-all duration-75 motion-reduce:hidden ${
+            className={`pointer-events-none absolute inset-0 rounded-full border transition-all duration-150 motion-reduce:hidden ${
               clampedLevel > 0.02 ? "" : "mic-pulse-ring"
             }`}
             style={{

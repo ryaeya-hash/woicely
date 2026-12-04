@@ -22,7 +22,6 @@ import {
   markUserTapped,
   playWritingScratchSound,
   resolveVoiceLocale,
-  startMicIntensityMeter,
   translateWithoutGeminiApi,
   type VoiceLangCode,
 } from "../voice";
@@ -620,7 +619,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
     return restoredHasText ? false : (initialSession?.showWelcome ?? true);
   });
   const [welcomeRevealed, setWelcomeRevealed] = useState(0);
-  const [voiceActive, setVoiceActive] = useState(true);
+  const [voiceActive, setVoiceActive] = useState(false);
 
   const [coverPhase, setCoverPhase] = useState<CoverPhase>("open");
   const [activePenZone, setActivePenZone] = useState<"heading" | "body">("heading");
@@ -671,6 +670,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
   const [muted, setMuted] = useState(false);
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [interimVoice, setInterimVoice] = useState("");
+  const [isInterpretingVoice, setIsInterpretingVoice] = useState(false);
 
   const service = getVoiceServiceForAgent("notebloom");
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -680,6 +680,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
   const speakingRef = useRef(false);
   const mutedRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
+  const voiceIntentRequestRef = useRef(0);
   const consecutiveVoiceErrorsRef = useRef(0);
   const stopMeterRef = useRef<(() => void) | null>(null);
   const startListeningRef = useRef<() => void>(() => { });
@@ -1700,6 +1701,8 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
   );
 
   const stopVoiceAssistant = useCallback(() => {
+    voiceIntentRequestRef.current += 1;
+    setIsInterpretingVoice(false);
     alwaysOnRef.current = false;
     activeMicRef.current = false;
     speakingRef.current = false;
@@ -1736,16 +1739,9 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
     const started = service.startListening(resolveVoiceLocale("en"), {
       onAudioReady: () => {
         consecutiveVoiceErrorsRef.current = 0;
-        if (!stopMeterRef.current && activeMicRef.current && mountedRef.current) {
-          stopMeterRef.current = startMicIntensityMeter(
-            (level) => {
-              if (mountedRef.current && activeMicRef.current && !speakingRef.current) {
-                setVoiceLevel(level);
-              }
-            },
-            () => { },
-          );
-        }
+      },
+      onAudioLevel: (level) => {
+        if (mountedRef.current && activeMicRef.current && !speakingRef.current) setVoiceLevel(level);
       },
       onInterim: (interim) => {
         if (!mountedRef.current) return;
@@ -1803,26 +1799,14 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
   startListeningRef.current = startVoiceListening;
 
-  // Ticksy-style StrictMode-safe voice entry: greet aloud right away, then listen continuously
+  // Keep voice idle until the user explicitly starts dictation.
   useEffect(() => {
     mountedRef.current = true;
-    alwaysOnRef.current = true;
-    activeMicRef.current = true;
-    setVoiceActive(true);
-    setStatusNote(introGreeting);
-
-    if (hasUserTapped()) {
-      speakFeedback(introGreeting, true);
-    } else {
-      startListeningRef.current();
-      const onFirstTap = () => {
-        markUserTapped();
-        if (mountedRef.current && alwaysOnRef.current && !speakingRef.current && showWelcomeRef.current) {
-          speakFeedback(introGreeting, true);
-        }
-      };
-      window.addEventListener("pointerdown", onFirstTap, { capture: true, once: true });
-    }
+    alwaysOnRef.current = false;
+    activeMicRef.current = false;
+    setVoiceActive(false);
+    setListening(false);
+    setStatusNote("Press Start to dictate. Press Pause when you're done.");
 
     return () => {
       mountedRef.current = false;
@@ -1837,9 +1821,9 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       service.stopListening();
       service.stopSpeaking();
     };
-  }, [introGreeting, service, speakFeedback]);
+  }, [introGreeting, service]);
 
-  handleSpokenInputRef.current = (rawText: string) => {
+  handleSpokenInputRef.current = (rawText: string, interpreted = false) => {
     const command = parseNoteBloomVoiceCommand(rawText, {
       awaitingSendConfirm: Boolean(pendingSendRef.current),
     });
@@ -2045,10 +2029,46 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
         return;
 
       case "dictate":
-        if (command.text) {
-          appendWrittenLine(command.text);
+        if (interpreted) {
+          if (command.text) appendWrittenLine(command.text);
+          scheduleContinuousRestart();
+          return;
         }
-        scheduleContinuousRestart();
+        {
+          const requestId = ++voiceIntentRequestRef.current;
+          setIsInterpretingVoice(true);
+          setStatusNote("Understanding what you said…");
+          void api("/voice-intent", {
+            method: "POST",
+            body: JSON.stringify({ text: rawText, language: "en" }),
+          })
+            .then((result: { intent: string; text?: string; command?: string; message?: string }) => {
+              if (!mountedRef.current || requestId !== voiceIntentRequestRef.current) return;
+              setIsInterpretingVoice(false);
+              if (result.intent === "note" && result.text?.trim()) {
+                appendWrittenLine(result.text.trim());
+                setStatusNote(`Wrote: “${result.text.trim()}”`);
+                scheduleContinuousRestart();
+                return;
+              }
+              if (result.intent === "command" && result.command?.trim()) {
+                const parsed = parseNoteBloomVoiceCommand(result.command);
+                if (parsed.type !== "dictate") {
+                  handleSpokenInputRef.current(result.command, true);
+                  return;
+                }
+              }
+              const message = result.message || "I couldn't match that to a voice action. Please say it another way.";
+              setStatusNote(message);
+              speakFeedback(message);
+            })
+            .catch(() => {
+              if (!mountedRef.current || requestId !== voiceIntentRequestRef.current) return;
+              setIsInterpretingVoice(false);
+              appendWrittenLine(command.text || rawText);
+              scheduleContinuousRestart();
+            });
+        }
     }
   };
 
@@ -2098,6 +2118,8 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
   }
 
   function handleStopLiveVoice() {
+    voiceIntentRequestRef.current += 1;
+    setIsInterpretingVoice(false);
     setVoiceActive(false);
     stopVoiceAssistant();
     setStatusNote("Live voice paused. Tap Start live voice anytime.");
@@ -2151,7 +2173,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
   const orbState: "idle" | "listening" | "thinking" | "speaking" = speaking
     ? "speaking"
-    : busy
+    : busy || isInterpretingVoice
       ? "thinking"
       : listening || isActivelyAnimatingPen
         ? "listening"

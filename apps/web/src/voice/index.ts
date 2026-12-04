@@ -1,6 +1,7 @@
 /** Swappable voice module entry point consumed by UI components. */
 
 import { BrowserVoiceService } from "./BrowserVoiceService.ts";
+import { GeminiAudioVoiceService } from "./GeminiAudioVoiceService.ts";
 import type { VoiceService } from "./VoiceService.ts";
 
 export { isMicrophoneSecureOrigin } from "./BrowserVoiceService.ts";
@@ -22,7 +23,9 @@ export type {
 } from "./VoiceService.ts";
 
 let defaultVoiceService: VoiceService | null = null;
-const agentVoiceFactories = new Map<string, () => VoiceService>();
+const agentVoiceFactories = new Map<string, () => VoiceService>([
+  ["notebloom", () => new GeminiAudioVoiceService()],
+]);
 const agentVoiceInstances = new Map<string, VoiceService>();
 
 /**

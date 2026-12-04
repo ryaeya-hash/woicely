@@ -1,8 +1,11 @@
 """Authenticated NoteBloom CRUD and AI organisation integration routes."""
 
 from datetime import datetime, timezone
+import base64
+import binascii
 import json
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,6 +38,28 @@ class NoteInput(BaseModel):
 class OrganiseInput(BaseModel):
     text: str = Field(min_length=1, max_length=30_000)
     mode: str = "organise"
+
+
+class VoiceInterpretInput(BaseModel):
+    text: str = Field(min_length=1, max_length=5_000)
+    language: Literal["en", "hi", "mr"] = "en"
+
+
+class VoiceInterpretOutput(BaseModel):
+    intent: Literal["note", "command", "unclear"]
+    text: str = ""
+    command: str = ""
+    message: str = ""
+
+
+class VoiceTranscribeInput(BaseModel):
+    audio_base64: str = Field(min_length=100, max_length=5_600_000)
+    mime_type: Literal["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"]
+    language: Literal["en", "hi", "mr"] = "en"
+
+
+class VoiceTranscribeOutput(BaseModel):
+    transcript: str
 
 
 class DiagramNode(BaseModel):
@@ -230,3 +255,58 @@ def organise(payload: OrganiseInput, user_id: int = Depends(get_current_user_id)
     except (llm_client.LLMClientError, ValueError, TypeError):
         # Preserve offline note organisation when Gemini quota or network is unavailable.
         return organise_locally(payload.text, payload.mode)
+
+
+@router.post("/voice-intent", response_model=VoiceInterpretOutput)
+def interpret_voice(payload: VoiceInterpretInput, user_id: int = Depends(get_current_user_id)):
+    """Correct likely speech-recognition errors and distinguish notes from direct commands."""
+    del user_id  # Authentication is required; interpretation is stateless.
+    original = " ".join(payload.text.split())
+    if not get_settings().gemini_api_key.strip():
+        return VoiceInterpretOutput(intent="note", text=original)
+    system_prompt = (
+        f"You interpret one {payload.language} voice transcript for NoteBloom. The transcript can contain speech-recognition errors. "
+        "Return one JSON object only with fields intent, text, command, message. intent must be note, command, or unclear. "
+        "Correct only obvious transcription and grammar errors; preserve names, numbers, language, and meaning. Never invent facts. "
+        "Choose note when the person is dictating an idea, describing something, or explicitly asks to write/note/record words; "
+        "quoted words are always note content, even if they start with an action verb. For note, put only the corrected note content in text. "
+        "Choose command only for a direct request to operate the app. Convert it to one short canonical English command understood by the existing voice controls. "
+        "Supported commands: open/close the book; create, rename, or select a notebook; create or turn to a page; set a page theme "
+        "(floral, hearts, lavender, sage, classic); change pen ink; change handwriting; add a diagram; organise, summarize, or extract key points; "
+        "save, send, copy, export, or delete a page; open Woicly, Ticksy, or Fluencia; add/manage a Ticksy task; or change a Ticksy notepad pattern. "
+        "For a Ticksy-only pattern request made in NoteBloom, command should be 'open Ticksy and <the original pattern request>'. "
+        "Never turn an idea about doing something later into a command. If it is unclear whether the user is dictating or commanding, choose note. "
+        "For note and command, set message to an empty string. For unclear, use a brief question in message and do not fabricate text."
+    )
+    try:
+        raw = "".join(llm_client.stream_chat_reply(system_prompt, [], original)).strip()
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
+        data = json.loads(raw)
+        result = VoiceInterpretOutput.model_validate(data)
+        if result.intent not in {"note", "command", "unclear"}:
+            raise ValueError("Unsupported voice intent")
+        if result.intent == "note" and not result.text.strip():
+            raise ValueError("Empty corrected note")
+        if result.intent == "command" and not result.command.strip():
+            raise ValueError("Empty canonical command")
+        return result
+    except (llm_client.LLMClientError, ValueError, TypeError):
+        # Never lose a spoken note if the model is unavailable or returns invalid JSON.
+        return VoiceInterpretOutput(intent="note", text=original)
+
+
+@router.post("/voice-transcribe", response_model=VoiceTranscribeOutput)
+def transcribe_voice(payload: VoiceTranscribeInput, user_id: int = Depends(get_current_user_id)):
+    """Transcribe one browser-recorded phrase with Gemini audio input."""
+    del user_id
+    try:
+        audio_bytes = base64.b64decode(payload.audio_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="The microphone audio was not valid base64 data.") from None
+    if not audio_bytes or len(audio_bytes) > 4_000_000:
+        raise HTTPException(status_code=413, detail="The audio clip is empty or too large. Try a shorter phrase.")
+    try:
+        transcript = llm_client.transcribe_audio_bytes(audio_bytes, payload.mime_type, payload.language)
+    except llm_client.LLMClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    return VoiceTranscribeOutput(transcript=transcript)

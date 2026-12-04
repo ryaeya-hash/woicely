@@ -16,7 +16,7 @@ import type {
 export interface SpeechRecognitionResultLike {
   readonly isFinal?: boolean;
   readonly length: number;
-  [index: number]: { readonly transcript: string } | undefined;
+  [index: number]: { readonly transcript: string; readonly confidence?: number } | undefined;
 }
 
 export interface SpeechRecognitionEventLike {
@@ -33,6 +33,7 @@ export interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onstart?: (() => void) | null;
   onaudiostart?: (() => void) | null;
   onspeechstart?: (() => void) | null;
@@ -82,8 +83,8 @@ export interface BrowserVoiceServiceDeps {
   onDebug?: (entry: VoiceDebugEvent) => void;
 }
 
-const DEFAULT_SILENCE_TIMEOUT_MS = 850;
-const DEFAULT_FINAL_SETTLE_MS = 180;
+const DEFAULT_SILENCE_TIMEOUT_MS = 1200;
+const DEFAULT_FINAL_SETTLE_MS = 650;
 const DEFAULT_SPEECH_RATE = 1.16;
 
 function getDefaultRecognitionFactory(): (() => SpeechRecognitionLike) | null {
@@ -370,6 +371,7 @@ export class BrowserVoiceService implements VoiceService {
     // long dictation buffer delays in Chromium.
     recognition.continuous = false;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
     let audioReadyFired = false;
 
     this.activeRecognition = recognition;
@@ -404,7 +406,17 @@ export class BrowserVoiceService implements VoiceService {
       let allFinal = event.results.length > 0;
       for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
-        const piece = res?.[0]?.transcript ?? "";
+        let best = res?.[0];
+        for (let alternativeIndex = 1; alternativeIndex < (res?.length ?? 0); alternativeIndex += 1) {
+          const alternative = res?.[alternativeIndex];
+          if (
+            alternative?.transcript?.trim() &&
+            (alternative.confidence ?? -1) > (best?.confidence ?? 0)
+          ) {
+            best = alternative;
+          }
+        }
+        const piece = best?.transcript ?? "";
         if (!res?.isFinal) {
           allFinal = false;
         }

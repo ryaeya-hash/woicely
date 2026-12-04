@@ -38,6 +38,8 @@ export interface VoiceListenCallbacks {
   onEnd: () => void;
   /** Fired once SpeechRecognition locks onto the audio capture stream (onaudiostart). */
   onAudioReady?: () => void;
+  /** Optional microphone intensity updates from voice services that own capture. */
+  onAudioLevel?: (level: number) => void;
 }
 
 export interface VoiceSpeakCallbacks {

@@ -123,7 +123,7 @@ export function Orb({
         <>
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 rounded-full transition-all duration-75 motion-reduce:hidden ${
+            className={`pointer-events-none absolute inset-0 rounded-full transition-all duration-150 motion-reduce:hidden ${
               hasLiveMeter ? "" : "orb-ring"
             }`}
             style={{
@@ -140,7 +140,7 @@ export function Orb({
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 rounded-full transition-all duration-75 motion-reduce:hidden ${
+            className={`pointer-events-none absolute inset-0 rounded-full transition-all duration-150 motion-reduce:hidden ${
               hasLiveMeter ? "" : "orb-ring"
             }`}
             style={{

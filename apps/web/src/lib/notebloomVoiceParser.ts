@@ -39,7 +39,7 @@ const CHATTER_RE =
   /^(?:(?:hi|hello|hey)(?:\s+there)?\s+(?:notebloom|note\s+bloom)|how\s+are\s+you(?:\s+doing)?)$/i;
 
 const STOP_LISTENING_RE =
-  /^(?:stop\s+listening|mute(?:\s+mic)?|pause\s+(?:listening|mic)|that'?s\s+all|never\s+mind)$/i;
+  /^(?:stop(?:\s+listening)?|mute(?:\s+mic)?|pause\s+(?:listening|mic)|that'?s\s+all|never\s+mind)$/i;
 
 const CONFIRM_RE = /^(?:confirm|yes(?:\s+send(?:\s+it)?)?|go\s+ahead|send\s+now|do\s+it)$/i;
 const CANCEL_RE = /^(?:cancel|no|don'?t\s+send|abort|nevermind|never\s+mind)$/i;
@@ -156,6 +156,15 @@ export function parseNoteBloomVoiceCommand(
 
   const stripped = stripPolitePrefix(cleanedRaw);
 
+  // Explicitly quoted wording is note content, even when it begins with an
+  // action verb such as "Generate". Preserve the words without the quotes.
+  const quotedDictation = stripped.match(
+    /^(?:write|note|jot)\s+(?:down\s+)?(?:the\s+exact\s+words\s+)?["“'](.+?)["”'][.!?]*$/i,
+  );
+  if (quotedDictation?.[1]?.trim()) {
+    return { type: "dictate", text: quotedDictation[1].trim() };
+  }
+
   if (options.awaitingSendConfirm) {
     if (CONFIRM_RE.test(stripped)) return { type: "confirm_send" };
     if (CANCEL_RE.test(stripped)) return { type: "cancel_send" };
@@ -268,10 +277,14 @@ export function parseNoteBloomVoiceCommand(
     }
   }
 
-  // 8. Note page theme (keeps the 5 existing NoteBloom page themes & symbols)
-  if (/\b(?:floral|hearts?|lavender|sage|classic(?:\s+paper)?)\b/i.test(stripped) && /\b(?:theme|paper|page|style|background|notebook)\b/i.test(stripped)) {
+  // 8. Change page theme only for a direct action request. Topic mentions such
+  // as "What is in the heart?" remain dictation.
+  const themeAction = /^(?:change|switch|set|use|apply|make)\b/i.test(stripped);
+  const themeTarget = /\b(?:theme|paper|page\s+(?:pattern|style|background)|(?:book|notebook|cover)\s+(?:colou?r|pattern|style|visuals?))\b/i.test(stripped);
+  const visualThemeAlias = /\bheart\s+visuals?\b/i.test(stripped);
+  if (themeAction && (themeTarget || visualThemeAlias) && /\b(?:floral|hearts?|heart\s+visuals?|lavender|sage|classic(?:\s+paper)?)\b/i.test(stripped)) {
     if (/\bfloral\b/i.test(stripped)) return { type: "set_page_theme", theme: "floral" };
-    if (/\bhearts?\b/i.test(stripped)) return { type: "set_page_theme", theme: "hearts" };
+    if (/\b(?:hearts?|heart\s+visuals?)\b/i.test(stripped)) return { type: "set_page_theme", theme: "hearts" };
     if (/\blavender\b/i.test(stripped)) return { type: "set_page_theme", theme: "lavender" };
     if (/\bsage\b/i.test(stripped)) return { type: "set_page_theme", theme: "sage" };
     if (/\bclassic\b/i.test(stripped)) return { type: "set_page_theme", theme: "classic" };

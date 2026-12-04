@@ -35,6 +35,8 @@ export function startMicIntensityMeter(
   let stream: MediaStream | null = null;
   let audioCtx: AudioContext | null = null;
   let smoothed = 0;
+  let lastUpdateAt = 0;
+  let lastReportedLevel = 0;
 
   onStatus?.("requesting");
 
@@ -98,12 +100,23 @@ export function startMicIntensityMeter(
           sumSquares += centered * centered;
         }
         const rms = Math.sqrt(sumSquares / data.length);
-        // Perceptual boost curve so soft speech visibly lights up and loud speech peaks clearly.
-        const linear = Math.min(1, Math.max(0, (rms - 0.004) * 6.5));
-        const boosted = linear > 0 ? Math.pow(linear, 0.68) : 0;
-        const alpha = boosted > smoothed ? 0.55 : 0.24;
+        const now = performance.now();
+        // Ignore room and device noise, and limit React updates to a calm 20 Hz.
+        const linear = rms < 0.012 ? 0 : Math.min(1, (rms - 0.012) * 7.5);
+        const boosted = linear > 0 ? Math.pow(linear, 0.75) : 0;
+        const alpha = boosted > smoothed ? 0.22 : 0.08;
         smoothed = smoothed + (boosted - smoothed) * alpha;
-        onLevel(smoothed < 0.015 ? 0 : smoothed);
+        if (now - lastUpdateAt >= 50) {
+          lastUpdateAt = now;
+          const level = smoothed < 0.035 ? 0 : smoothed;
+          if (
+            Math.abs(level - lastReportedLevel) >= 0.018 ||
+            (level === 0 && lastReportedLevel > 0)
+          ) {
+            lastReportedLevel = level;
+            onLevel(level);
+          }
+        }
         rafId = window.requestAnimationFrame(sampleFrame);
       };
 

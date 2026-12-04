@@ -22,7 +22,7 @@ interface NoteBloomRecorderProps {
 /**
  * Ticksy-matched live always-on voice agent panel for NoteBloom:
  * Clearly displays Speaking... / Live listening (always on) / Writing on notebook...
- * with Greeting, Live Transcript box, Stop/Start live voice & Mute voice & sound buttons.
+ * with greeting, transcript, Start/Pause dictation and mute controls.
  */
 export function NoteBloomRecorder({
   active,
@@ -81,7 +81,7 @@ export function NoteBloomRecorder({
             onClick={active ? onStopVoice : onStartVoice}
             className={`nb2-voice-primary-btn ${active ? "live" : ""}`}
           >
-            {active ? "Stop live voice" : "Start live voice"}
+            {active ? "Pause" : "Start"}
           </button>
 
           <button
