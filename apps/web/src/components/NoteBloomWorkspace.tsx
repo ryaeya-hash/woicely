@@ -1796,6 +1796,10 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       onError: (voiceErr) => {
         if (!mountedRef.current) return;
         setInterimVoice("");
+        if (voiceErr.code === "network") {
+          setStatusNote(`${voiceErr.message} ${voiceErr.fix ?? "I’m still listening; please try again."}`);
+          return;
+        }
         const isTransient = voiceErr.code === "no-speech" || voiceErr.code === "aborted";
         consecutiveVoiceErrorsRef.current += 1;
         if (isTransient && consecutiveVoiceErrorsRef.current < 3) {
@@ -2063,9 +2067,19 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
         scheduleContinuousRestart();
         return;
 
-      case "dictate":
+      case "dictate": {
         if (interpreted) {
           if (command.text) appendWrittenLine(command.text);
+          scheduleContinuousRestart();
+          return;
+        }
+        const commandLike = /^(?:(?:please\s+)?(?:can|could|would)\s+you\s+)?(?:change|switch|set|use|make|create|add|generate|draw|build|insert|show|open|close|shut|turn|go\s+to|new|delete|remove|save|send|share|export|download|print|organize|organise|summarize|summarise|extract|copy)\b/i.test(rawText.trim());
+        if (!commandLike) {
+          const noteText = command.text || rawText.trim();
+          if (noteText) {
+            appendWrittenLine(noteText);
+            setStatusNote(`Wrote: “${noteText}”`);
+          }
           scheduleContinuousRestart();
           return;
         }
@@ -2104,6 +2118,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
               scheduleContinuousRestart();
             });
         }
+      }
     }
   };
 

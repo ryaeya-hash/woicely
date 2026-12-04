@@ -213,7 +213,15 @@ export class GeminiAudioVoiceService implements VoiceService {
         .catch((error: unknown) => {
           if (this.callbacks === callbacks) {
             const message = error instanceof Error ? error.message : "Audio transcription failed.";
-            this.fail({ code: "network", message });
+            // A temporary model/API failure must not tear down the live mic.
+            // Keep recording so the next phrase can be transcribed normally.
+            this.log("transcription:error", message);
+            callbacks.onInterim("");
+            callbacks.onError({
+              code: "network",
+              message,
+              fix: "NoteBloom is still listening. Please repeat that phrase in a moment.",
+            });
           }
         });
     }
@@ -255,6 +263,8 @@ export class GeminiAudioVoiceService implements VoiceService {
       this.log("transcription:final", transcript);
       callbacks.onInterim(transcript);
       callbacks.onFinal(transcript);
+    } else if (this.callbacks === callbacks) {
+      callbacks.onInterim("");
     }
   }
 
