@@ -694,6 +694,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
   const noteRef = useRef<Note | null>(note);
   noteRef.current = note;
+  const lastSpokenPhraseRef = useRef("");
   const notesRef = useRef<Note[]>(notes);
   notesRef.current = notes;
   const draftNotesRef = useRef<Note[]>(draftNotes);
@@ -1574,13 +1575,31 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
     const active = ensureActivePageLoaded() ?? noteRef.current;
     if (!active) return;
     const current = active.content ?? "";
+    const phraseToRemove = lastSpokenPhraseRef.current.trim();
     let updated = current;
+    let removedSpokenPhrase = false;
     if (target === "all") {
       updated = "";
     } else if (target === "line") {
-      const lines = current.split("\n");
-      lines.pop();
-      updated = lines.join("\n");
+      const trimmed = current.trimEnd();
+      const phraseIndex = phraseToRemove
+        ? trimmed.toLocaleLowerCase().lastIndexOf(phraseToRemove.toLocaleLowerCase())
+        : -1;
+      if (phraseIndex >= 0 && phraseIndex + phraseToRemove.length === trimmed.length) {
+        updated = trimmed.slice(0, phraseIndex).trimEnd();
+        removedSpokenPhrase = true;
+      } else {
+        const lines = current.split("\n");
+        if (lines.length > 1) {
+          lines.pop();
+          updated = lines.join("\n");
+        } else {
+          const lastSentence = Math.max(trimmed.lastIndexOf("."), trimmed.lastIndexOf("!"), trimmed.lastIndexOf("?"));
+          updated = lastSentence >= 0
+            ? trimmed.slice(0, lastSentence + 1).trimEnd()
+            : trimmed.replace(/\s+\S+$/, "");
+        }
+      }
     } else if (target === "sentence") {
       const trimmed = current.trimEnd();
       const lastBreak = Math.max(
@@ -1595,6 +1614,16 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       updated = current.replace(/[ \t]+$/, "").replace(/(?:\S+)$/, "").replace(/[ \t]+$/, "");
     }
     change("content", updated);
+    if (target === "line") {
+      if (removedSpokenPhrase && phraseToRemove) {
+        const transcript = transcriptRef.current;
+        const phraseIndex = transcript.toLocaleLowerCase().lastIndexOf(phraseToRemove.toLocaleLowerCase());
+        if (phraseIndex >= 0 && phraseIndex + phraseToRemove.length === transcript.trimEnd().length) {
+          setTranscript(transcript.slice(0, phraseIndex).trimEnd());
+        }
+      }
+      lastSpokenPhraseRef.current = "";
+    }
     setActivePenZone("body");
     setRecentTypedText("");
     setStatusNote(target === "all" ? "Cleared page." : `Removed last ${target}.`);
@@ -1608,7 +1637,9 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       .split(/\s+/)
       .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("\\s+");
-    const targetPattern = new RegExp(`(^|[^A-Za-z0-9_=])(${escaped})(?=$|[^A-Za-z0-9_=])`, "gi");
+    const targetPattern = action === "highlight"
+      ? new RegExp(`(^|[^A-Za-z0-9_=])(${escaped})(?=$|[^A-Za-z0-9_=])`, "gi")
+      : new RegExp(`(^|[^A-Za-z0-9_])(?:==)?(${escaped})(?:==)?(?=$|[^A-Za-z0-9_])`, "gi");
     const matches = [...active.content.matchAll(targetPattern)];
     if (!matches.length) return 0;
     const updated = active.content
@@ -1627,6 +1658,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
 
   function appendWrittenLine(rawChunk: string) {
     if (!rawChunk) return;
+    lastSpokenPhraseRef.current = rawChunk.trim();
     dirtyRef.current = true;
     setShowWelcome(false);
     setActivePenZone("body");

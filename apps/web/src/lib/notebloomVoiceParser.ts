@@ -314,7 +314,7 @@ export function parseNoteBloomVoiceCommand(
   }
 
   const eraseTextMatch = stripped.match(
-    /^(?:erase|delete|remove)\s+(?:the\s+)?(?:word|phrase|term|text)\s+["“']?(.+?)["”']?[.!?]*$/i,
+    /^(?:erase|delete|remove)\s+(?:the\s+)?(?:word|phrase|term|text)\s+["“']?(.+?)["”']?(?:\s+from\s+(?:the\s+)?(?:note|page))?[.!?]*$/i,
   );
   if (eraseTextMatch?.[1]?.trim()) {
     return { type: "erase_text", text: eraseTextMatch[1].trim() };
@@ -400,11 +400,21 @@ export function parseNoteBloomVoiceCommand(
   if (/^(?:delete|remove|clear|erase)(?:\s+(?:the|last|this|these|those))?(?:,\s*(?:these|those))?\s+lines?$/i.test(stripped) || /^erase\s+(?:these|those)\s+words$/i.test(stripped)) {
     return { type: "delete_edit", target: "line" };
   }
+  if (/^(?:erase|delete|remove)\s+(?:these|those)(?:\s+words?)?$/i.test(stripped)) {
+    return { type: "delete_edit", target: "line" };
+  }
   if (/^(?:delete|remove|clear|erase)(?:\s+(?:the|last|this|that))?\s+sentences?$/i.test(stripped)) {
     return { type: "delete_edit", target: "sentence" };
   }
   if (/^(?:delete(?:\s+(?:that|it|last\s+word|word))?|remove\s+(?:that|last\s+word)|erase(?:\s+(?:that|it|last\s+word|word))?|backspace|undo(?:\s+last)?)$/i.test(stripped)) {
     return { type: "delete_edit", target: "word" };
+  }
+
+  const eraseNamedMatch = stripped.match(
+    /^(?:erase|delete|remove)\s+(?:the\s+)?(?!last\s+line|last\s+sentence|all\b|page\b|note\b|book\b)(.+?)(?:\s+from\s+(?:the\s+)?(?:note|page))?[.!?]*$/i,
+  );
+  if (eraseNamedMatch?.[1]?.trim()) {
+    return { type: "erase_text", text: eraseNamedMatch[1].replace(/^["“']|["”']$/g, "").trim() };
   }
 
   // 13. Default: dictate cleanly onto the active notebook page
