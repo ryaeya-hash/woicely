@@ -13,10 +13,10 @@ import type {
   VoiceSpeakOptions,
 } from "./VoiceService.ts";
 
-const SILENCE_MS = 850;
-const MAX_PHRASE_MS = 12_000;
+const SILENCE_MS = 550;
+const MAX_PHRASE_MS = 8_000;
 const IDLE_RECORDER_MS = 6_000;
-const SPEECH_THRESHOLD = 0.018;
+const SPEECH_THRESHOLD = 0.012;
 
 /**
  * Captures complete spoken phrases with MediaRecorder and transcribes them on the
@@ -182,7 +182,7 @@ export class GeminiAudioVoiceService implements VoiceService {
 
       if (
         this.segmentHasSpeech &&
-        ((now - this.lastSpeechAt >= SILENCE_MS && now - this.firstSpeechAt > 280) ||
+        (now - this.lastSpeechAt >= SILENCE_MS ||
           now - this.firstSpeechAt >= MAX_PHRASE_MS)
       ) {
         this.stopSegment();
@@ -207,7 +207,9 @@ export class GeminiAudioVoiceService implements VoiceService {
     this.recorderChunks = [];
     this.segmentHasSpeech = false;
 
-    if (hasSpeech && blob.size > 1000 && callbacks) {
+    // MediaRecorder can produce valid, very short utterances below 1 KB.
+    // Dropping those made short commands and the final phrase on Pause vanish.
+    if (hasSpeech && blob.size > 0 && callbacks) {
       this.processingQueue = this.processingQueue
         .then(() => this.transcribe(blob, callbacks))
         .catch((error: unknown) => {

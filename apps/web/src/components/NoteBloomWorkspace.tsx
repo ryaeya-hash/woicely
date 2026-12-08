@@ -1838,6 +1838,11 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       onInterim: (interim) => {
         if (!mountedRef.current) return;
         consecutiveVoiceErrorsRef.current = 0;
+        if (interim === "Transcribing speech…") {
+          setInterimVoice("");
+          setStatusNote("Writing your last words…");
+          return;
+        }
         setInterimVoice(interim);
         if (!mutedRef.current && interim.trim().length > 0) {
           playWritingScratchSound();
