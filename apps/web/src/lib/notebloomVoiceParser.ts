@@ -21,6 +21,8 @@ export type NoteBloomVoiceCommand =
   | { type: "set_page_theme"; theme: NoteBloomTheme }
   | { type: "set_handwriting"; handwriting: NoteBloomHand }
   | { type: "set_pen_color"; color: string; label: string }
+  | { type: "highlight_text"; text: string }
+  | { type: "erase_text"; text: string }
   | { type: "demo_write" }
   | { type: "add_diagram"; topic: string }
   | { type: "organise"; mode: "organise" | "summary" | "key_points" }
@@ -302,6 +304,22 @@ export function parseNoteBloomVoiceCommand(
     if (/\b(?:classic\s+script|elegant\s+script|script)\b/i.test(stripped)) return { type: "set_handwriting", handwriting: "script" };
   }
 
+  // Text formatting/editing actions target the active note instead of being
+  // appended as dictation.
+  const highlightMatch = stripped.match(
+    /^(?:highlight|mark|emphasize)\s+(?:the\s+)?(?:(?:word|phrase|term|keyword)\s+)?["“']?(.+?)["”']?[.!?]*$/i,
+  );
+  if (highlightMatch?.[1]?.trim()) {
+    return { type: "highlight_text", text: highlightMatch[1].trim() };
+  }
+
+  const eraseTextMatch = stripped.match(
+    /^(?:erase|delete|remove)\s+(?:the\s+)?(?:word|phrase|term|text)\s+["“']?(.+?)["”']?[.!?]*$/i,
+  );
+  if (eraseTextMatch?.[1]?.trim()) {
+    return { type: "erase_text", text: eraseTextMatch[1].trim() };
+  }
+
   // 9b. Pen ink colour
   if (/\b(?:pen|ink)\b/i.test(stripped) && /\b(?:colou?r|change|switch|use|make|set)\b/i.test(stripped)) {
     const matched = PEN_COLOR_NAMED.find((entry) => entry.match.test(stripped));
@@ -379,13 +397,13 @@ export function parseNoteBloomVoiceCommand(
   if (/^(?:clear\s+(?:all|page|note|everything)|delete\s+(?:all|everything))$/i.test(stripped)) {
     return { type: "delete_edit", target: "all" };
   }
-  if (/^(?:delete|remove|clear)(?:\s+(?:the|last|this))?\s+line$/i.test(stripped)) {
+  if (/^(?:delete|remove|clear|erase)(?:\s+(?:the|last|this|these|those))?(?:,\s*(?:these|those))?\s+lines?$/i.test(stripped) || /^erase\s+(?:these|those)\s+words$/i.test(stripped)) {
     return { type: "delete_edit", target: "line" };
   }
-  if (/^(?:delete|remove|clear)(?:\s+(?:the|last|this))?\s+sentence$/i.test(stripped)) {
+  if (/^(?:delete|remove|clear|erase)(?:\s+(?:the|last|this|that))?\s+sentences?$/i.test(stripped)) {
     return { type: "delete_edit", target: "sentence" };
   }
-  if (/^(?:delete(?:\s+(?:that|it|last\s+word|word))?|remove\s+(?:that|last\s+word)|backspace|undo(?:\s+last)?)$/i.test(stripped)) {
+  if (/^(?:delete(?:\s+(?:that|it|last\s+word|word))?|remove\s+(?:that|last\s+word)|erase(?:\s+(?:that|it|last\s+word|word))?|backspace|undo(?:\s+last)?)$/i.test(stripped)) {
     return { type: "delete_edit", target: "word" };
   }
 

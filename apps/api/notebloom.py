@@ -272,7 +272,7 @@ def interpret_voice(payload: VoiceInterpretInput, user_id: int = Depends(get_cur
         "quoted words are always note content, even if they start with an action verb. For note, put only the corrected note content in text. "
         "Choose command only for a direct request to operate the app. Convert it to one short canonical English command understood by the existing voice controls. "
         "Supported commands: open/close the book; create, rename, or select a notebook; create or turn to a page; set a page theme "
-        "(floral, hearts, lavender, sage, classic); change pen ink; change handwriting; add a diagram; organise, summarize, or extract key points; "
+        "(floral, hearts, lavender, sage, classic); change pen ink; change handwriting; highlight or erase a named word or phrase; erase the last line; add a diagram for any named topic or the active page keywords; organise, summarize, or extract key points; "
         "For 'make a diagram from the keywords in my notes' requests, preserve that intent as 'add diagram from keywords in my notes'. "
         "Treat direct requests like 'change the writing to cursive/clean/casual/rounded/script' as handwriting commands. "
         "save, send, copy, export, or delete a page; open Woicly, Ticksy, or Fluencia; add/manage a Ticksy task; or change a Ticksy notepad pattern. "

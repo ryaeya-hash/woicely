@@ -1395,7 +1395,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
       all.findIndex((item) => item.id === concept.id || item.label === concept.label) === index,
   );
   const hasFormattedContent = Boolean(
-    note?.content.split("\n").some((line) => /^(?:#{1,3} |\*\*.+\*\*|[-•] )/.test(line.trim())),
+    note?.content.split("\n").some((line) => /^(?:#{1,3} |\*\*.+\*\*|[-•] )/.test(line.trim())) || note?.content.includes("=="),
   );
 
   const addDiagram = useCallback(
@@ -1598,6 +1598,31 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
     setActivePenZone("body");
     setRecentTypedText("");
     setStatusNote(target === "all" ? "Cleared page." : `Removed last ${target}.`);
+  }
+
+  function applyVoiceTextEdit(action: "highlight" | "erase", targetText: string): number {
+    const active = ensureActivePageLoaded() ?? noteRef.current;
+    const target = targetText.trim();
+    if (!active || !target) return 0;
+    const escaped = target
+      .split(/\s+/)
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s+");
+    const targetPattern = new RegExp(`(^|[^A-Za-z0-9_=])(${escaped})(?=$|[^A-Za-z0-9_=])`, "gi");
+    const matches = [...active.content.matchAll(targetPattern)];
+    if (!matches.length) return 0;
+    const updated = active.content
+      .replace(targetPattern, (_match, prefix: string, found: string) =>
+        action === "highlight" ? `${prefix}==${found}==` : prefix,
+      )
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ +([,.;!?])/g, "$1")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/^[ \t]+|[ \t]+$/gm, "");
+    change("content", updated);
+    setActivePenZone("body");
+    setRecentTypedText("");
+    return matches.length;
   }
 
   function appendWrittenLine(rawChunk: string) {
@@ -1915,6 +1940,18 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
         speakFeedback(`Switched pen colour to ${command.label}.`);
         return;
 
+      case "highlight_text": {
+        const count = applyVoiceTextEdit("highlight", command.text);
+        speakFeedback(count ? `Highlighted “${command.text}” on the page.` : `I couldn't find “${command.text}” on this page.`);
+        return;
+      }
+
+      case "erase_text": {
+        const count = applyVoiceTextEdit("erase", command.text);
+        speakFeedback(count ? `Erased “${command.text}” from the page.` : `I couldn't find “${command.text}” on this page.`);
+        return;
+      }
+
       case "create_notebook": {
         const created = handleCreateNotebook(command.name, true);
         speakFeedback(`Created and opened folder ${created}.`);
@@ -2073,7 +2110,7 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
           scheduleContinuousRestart();
           return;
         }
-        const commandLike = /^(?:(?:please\s+)?(?:can|could|would)\s+you\s+)?(?:change|switch|set|use|make|create|add|generate|draw|build|insert|show|open|close|shut|turn|go\s+to|new|delete|remove|save|send|share|export|download|print|organize|organise|summarize|summarise|extract|copy)\b/i.test(rawText.trim());
+        const commandLike = /^(?:(?:please\s+)?(?:can|could|would)\s+you\s+)?(?:change|switch|set|use|make|create|add|generate|draw|build|insert|show|open|close|shut|turn|go\s+to|new|delete|remove|erase|highlight|mark|emphasize|save|send|share|export|download|print|organize|organise|summarize|summarise|extract|copy)\b/i.test(rawText.trim());
         if (!commandLike) {
           const noteText = command.text || rawText.trim();
           if (noteText) {
@@ -3269,7 +3306,8 @@ export function NoteBloomWorkspace({ userName, onVoiceCommand }: NoteBloomWorksp
                   <ul>
                     <li><code>&quot;delete&quot;</code> / <code>&quot;delete last word&quot;</code> / <code>&quot;undo&quot;</code></li>
                     <li><code>&quot;delete last sentence&quot;</code></li>
-                    <li><code>&quot;delete line&quot;</code></li>
+                    <li><code>&quot;delete line&quot;</code> / <code>&quot;erase these lines&quot;</code> / <code>&quot;erase the word heart&quot;</code></li>
+                    <li><code>&quot;highlight the word heart&quot;</code></li>
                     <li><code>&quot;clear page&quot;</code> / <code>&quot;clear all&quot;</code></li>
                     <li><code>&quot;set title Biology Notes&quot;</code></li>
                   </ul>
